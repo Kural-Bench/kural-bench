@@ -165,8 +165,9 @@ def side_files():
     gh = ROOT / ".github" / "ISSUE_TEMPLATE"
     gh.mkdir(parents=True, exist_ok=True)
     (gh / "results.yml").write_text((HERE / "results.yml").read_text(encoding="utf8"), encoding="utf8")
-    (ROOT / "LEADERBOARD.md").write_text((HERE / "LEADERBOARD.tmpl.md").read_text(encoding="utf8").replace(
-        "{{VERSION}}", rn.cff()["version"]), encoding="utf8")
+    sys.path.insert(0, str(ROOT / "tools"))
+    import leaderboard
+    (ROOT / "LEADERBOARD.md").write_text(leaderboard.render(rn.cff()["version"]), encoding="utf8")
 
 
 def main():
