@@ -552,9 +552,14 @@ def icon_list(items, icons):
     """A ruled list whose rows each lead with an icon. items and icons are in step; text is HTML already."""
     assert len(items) == len(icons), (len(items), len(icons))
     return '<ul class="cav">' + "".join(f"<li>{tile(i)}<span>{t}</span></li>" for t, i in zip(items, icons)) + "</ul>"
+THIRUKKURAL = {"@type": "Book", "name": "Thirukkural", "alternateName": ["Tirukkural", "Thirukural", "Tirukural", "திருக்குறள்", "Kural"],
+               "author": {"@type": "Person", "name": "Thiruvalluvar", "alternateName": "திருவள்ளுவர்"}, "inLanguage": "ta",
+               "sameAs": "https://en.wikipedia.org/wiki/Tirukkural"}
 HOME_SECTIONS = [("source", "The Thirukkural Tamil Dataset"), ("results", "Results"), ("measures", "What it asks"), ("kural", "One kural, up close"),
                  ("how", "How answers are marked"), ("caveats", "Good to know"), ("run", "Run it"), ("files", "Files"),
                  ("cite", "Cite it"), ("faq", "Questions")]
+LB_SECTIONS = [("findings", "What the scores say"), ("tasks-map", "Every task"), ("board", "Every model"),
+               ("runs", "How each model was run, tokens and cost"), ("read", "How to read the scores"), ("submit", "Submit a result")]
 FONT_CSS = "".join([
     '@font-face{font-family:"Geist";font-style:normal;font-weight:400 700;font-display:swap;src:url(/fonts/geist-latin.woff2) format("woff2");'
     "unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}\n",
@@ -704,6 +709,9 @@ class Site:
         item("/llms.txt", "llms.txt agents", "llms.txt", "File", "file-text")
         for sid, name in HOME_SECTIONS:
             item(f"/#{sid}", name, esc(name), "Home", "chevron-right")
+        if d.models:
+            for sid, name in LB_SECTIONS:
+                item(f"/leaderboard/#{sid}", name, esc(name), "Leaderboard", "chevron-right")
         for t in d.tasks:
             x = d.task[t]
             item(f"/tasks/{t}/", f"{t} {x['name']} {x['short']} {x['track']}", esc(x["name"]), TRACK_TITLE[x["track"]],
@@ -1367,16 +1375,17 @@ class Site:
         faq = [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in self.faq()]
         graph = [
             {"@type": "WebSite", "@id": f"{site}/#website", "url": f"{site}/", "name": "KuralBench",
-             "description": self.d.hero_lede, "inLanguage": "en", "publisher": creator},
+             "description": self.d.hero_lede, "inLanguage": "en", "publisher": creator, "about": THIRUKKURAL},
             {"@type": "Dataset", "@id": f"{site}/#dataset", "name": "KuralBench", "alternateName": "KuralBench Thirukkural benchmark",
              "description": W.HERO["q"] + " " + self.d.hero_lede, "url": f"{site}/",
              "sameAs": [d.repo, HF], "version": d.version, "datePublished": d.date,
              "license": LICENCE_URLS.get(d.licence, d.licence), "creator": creator,
              "isBasedOn": {"@type": "Dataset", "name": W.DATASET["name"], "url": DATASET_REPO, "sameAs": [DATASET_HF, DATASET_SITE],
                            "creator": creator, "license": LICENCE_URLS["CC0-1.0"]},
-             "inLanguage": ["ta", "en"],
-             "keywords": ["Thirukkural", "Tirukkural", "Tamil", "benchmark", "language model evaluation", "kural venba",
-                          "prosody", "rule-based scoring"],
+             "inLanguage": ["ta", "en"], "about": THIRUKKURAL,
+             "keywords": ["Thirukkural", "Tirukkural", "Thirukural", "திருக்குறள்", "Thiruvalluvar", "Tamil", "benchmark",
+                          "AI benchmark", "Tamil LLM benchmark", "language model evaluation", "kural venba", "prosody",
+                          "rule-based scoring"],
              "measurementTechnique": "rule-based scoring", "variableMeasured": variables, "distribution": dist,
              "citation": txt},
             {"@type": "SoftwareSourceCode", "@id": f"{site}/#code", "name": "kuralbench", "codeRepository": d.repo,
@@ -1396,9 +1405,9 @@ class Site:
         d = self.d
         body = "\n".join([self.sec_hero(), self.sec_source(), self.sec_results(), self.sec_asks(), self.sec_kural(), self.sec_marking(),
                           self.sec_caveats(), self.sec_run(), self.sec_files(), self.sec_cite(), self.sec_faq()])
-        title = "KuralBench: how well do AI models know the Thirukkural?"
-        desc = (f"{fmt(d.total)} questions on the exact words, the meaning and the metre of the {fmt(d.nkural)} kurals of the "
-                f"Thirukkural, marked by fixed rules. {d.licence}.")
+        title = "KuralBench: how well do AI models know the Thirukkural (திருக்குறள்)?"
+        desc = (f"An AI benchmark for the Thirukkural (திருக்குறள்): {fmt(d.total)} questions on the Tamil text, "
+                f"meaning and metre of its {fmt(d.nkural)} kurals, marked by fixed rules.")
         self.page("/", title, desc, body, ld=self.home_ld(), tamil=True, home=True)
 
     # ---- tasks index and task pages
@@ -1442,12 +1451,13 @@ class Site:
 <div class="kf">{kf}</div>
 </section>
 {cards}"""
-        desc = f"All {len(d.tasks)} kinds of KuralBench question, by skill: what each asks and how answers are marked."
+        desc = (f"All {len(d.tasks)} kinds of KuralBench question about the Thirukkural, by skill: what each asks, "
+                "with real examples, and how answers are marked.")
         ld = [{"@context": "https://schema.org", "@graph": [
             self.breadcrumb([("KuralBench", "/"), ("Tasks", "/tasks/")]),
             {"@type": "CollectionPage", "name": "KuralBench tasks", "url": d.url("/tasks/"), "description": desc,
-             "isPartOf": {"@id": f"{d.site}/#dataset"}}]}]
-        self.page("/tasks/", "Tasks | KuralBench", desc, body, ld=ld, current="/tasks/")
+             "isPartOf": {"@id": f"{d.site}/#dataset"}, "about": THIRUKKURAL}]}]
+        self.page("/tasks/", "Thirukkural tasks for AI models | KuralBench", desc, body, ld=ld, current="/tasks/")
 
     def breadcrumb(self, crumbs):
         return {"@type": "BreadcrumbList", "itemListElement": [
@@ -1567,12 +1577,12 @@ class Site:
 <p class="note">The full text is in <a href="/spec.md">the specification</a> and on <a href="{esc(d.blob("docs/SPEC.md"))}">GitHub</a>.</p></div></details></div>
 </section>
 <nav class="card rv" aria-label="Other tasks"><div class="pn">{pn}</div></nav>"""
-        desc = f"{x['name']}: {x['line']} {fmt(x['n'])} public questions."
+        desc = f"{x['name']}, a KuralBench task on the Thirukkural. {x['line']} {fmt(x['n'])} public questions, with real examples."
         ld = [{"@context": "https://schema.org", "@graph": [
             self.breadcrumb([("KuralBench", "/"), ("Tasks", "/tasks/"), (x["name"], f"/tasks/{t}/")]),
             {"@type": "WebPage", "name": x["name"], "url": d.url(f"/tasks/{t}/"), "description": desc,
-             "isPartOf": {"@id": f"{d.site}/#dataset"}, "inLanguage": "en"}]}]
-        self.page(f"/tasks/{t}/", f"{x['name']} | KuralBench tasks", desc, body, ld=ld, tamil=True, current="/tasks/")
+             "isPartOf": {"@id": f"{d.site}/#dataset"}, "inLanguage": "en", "about": THIRUKKURAL}]}]
+        self.page(f"/tasks/{t}/", f"{x['name']}: a Thirukkural task | KuralBench", desc, body, ld=ld, tamil=True, current="/tasks/")
 
     def build_leaderboard(self):
         d = self.d
@@ -1616,13 +1626,14 @@ class Site:
 <div class="prose"><p>Give the model, its version, which questions you ran, a link to the answers file, the command you used and the score report. Accepted results are listed in <a href="{esc(d.blob("LEADERBOARD.md"))}">LEADERBOARD.md</a> and on this page.</p></div>
 <div class="foot end"><a class="cap ink press" href="{esc(d.results_form)}">Open the results form{icon("arrow-up-right")}</a></div>
 </section>{self.mk_sprite() if d.models else ""}"""
-        desc = ("KuralBench leaderboard: each model's overall score out of 100, with its Text, Meaning and Metre scores. "
-                + ("No model has been scored yet." if not d.models else f"{len(d.models)} models scored."))
+        desc = ("Which AI models know the Thirukkural best? " + ("No model has been scored yet." if not d.models else
+                f"{len(d.models)} models scored out of 100 on its Tamil text, meaning and metre, with how each was run, "
+                "its tokens and its cost."))
         ld = [{"@context": "https://schema.org", "@graph": [
             self.breadcrumb([("KuralBench", "/"), ("Leaderboard", "/leaderboard/")]),
             {"@type": "WebPage", "name": "KuralBench leaderboard", "url": d.url("/leaderboard/"), "description": desc,
-             "isPartOf": {"@id": f"{d.site}/#dataset"}}]}]
-        self.page("/leaderboard/", "Leaderboard | KuralBench", desc, body, ld=ld, current="/leaderboard/")
+             "isPartOf": {"@id": f"{d.site}/#dataset"}, "about": THIRUKKURAL}]}]
+        self.page("/leaderboard/", "Thirukkural AI leaderboard | KuralBench", desc, body, ld=ld, current="/leaderboard/")
 
     def build_404(self):
         body = f"""<section class="card hero sky ub" aria-labelledby="h-404">
@@ -1697,7 +1708,8 @@ class Site:
              f"- [Home]({d.url('/index.md')}): the benchmark on one page, with the results",
              f"- [Specification]({d.url('/spec.md')}): how questions are made and marked, and the overall score",
              f"- [Tasks]({d.url('/tasks/')}): every kind of question, with real examples",
-             f"- [Leaderboard]({d.url('/leaderboard/')}): every model's scores, with guessing for comparison",
+             f"- [Leaderboard]({d.url('/leaderboard/')}): every model's scores, with guessing for comparison, "
+             "and how each model was run, with its tokens and cost",
              "", "## Tasks\n"]
         for t in d.tasks:
             x = d.task[t]
@@ -1737,7 +1749,10 @@ class Site:
 
     def sitemap(self):
         d = self.d
-        urls = "".join(f"<url><loc>{esc(d.url(p))}</loc><lastmod>{d.date}</lastmod></url>\n" for p in self.pages)
+        # the home page and the leaderboard show the results, so they change when the last run ends
+        ran = max([d.date] + [m["run"]["ended"][:10] for m in d.models if m["run"].get("ended")])
+        urls = "".join(f"<url><loc>{esc(d.url(p))}</loc><lastmod>{ran if p in ('/', '/leaderboard/') else d.date}</lastmod></url>\n"
+                       for p in self.pages)
         return f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n'
 
     def manifest(self):
