@@ -190,22 +190,7 @@
     });
   });
 
-  /* ---- tasks: one track at a time (also from a #g-track address) */
-  const flt = $('#flt');
-  if (flt) {
-    const btns = $$('button', flt), cards = $$('.card[data-track]');
-    const apply = (k, quiet) => {
-      const i = btns.findIndex((b) => b.dataset.f === k); if (i < 0) return;
-      btns.forEach((b) => b.setAttribute('aria-pressed', b.dataset.f === k));
-      segTo(flt, i); if (!quiet) S.select(i);
-      cards.forEach((c) => { c.hidden = !(k === 'all' || c.dataset.track === k); c.classList.toggle('solo', k !== 'all'); });
-    };
-    flt.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) apply(b.dataset.f); });
-    const h = location.hash.replace('#g-', '');
-    if (h) apply(h, true);
-  }
-
-  /* ---- rows that open in place (baselines, leaderboard) */
+  /* ---- rows that open in place (the leaderboard) */
   doc.addEventListener('click', (e) => {
     const h = e.target.closest('.rh'); if (!h) return;
     const row = h.parentElement, on = !row.classList.contains('open');
@@ -213,7 +198,7 @@
   });
   $$('details').forEach((d) => d.addEventListener('toggle', () => (d.open ? S.open() : S.close())));
 
-  /* ---- the leaderboard: rank by the headline or one track; rows move to their new places (FLIP) */
+  /* ---- the leaderboard: rank by the overall score or one skill; rows move to their new places (FLIP) */
   const lbd = $('#lbdata');
   if (lbd) {
     const D = JSON.parse(lbd.textContent), win = $('.lbw'), seg = $('#cat'), CATS = ['headline', 'text', 'meaning', 'metre'];
@@ -221,21 +206,18 @@
     const els = {}; $$('.row[data-id]', win).forEach((el) => { els[el.dataset.id] = el; });
     const groups = [[$('#rows'), D.m, D.top, true], [$('#refs'), D.r, D.rtop, false]];
     let cat = 0;
-    const f3 = (x) => x.toFixed(3);
+    const f1 = (x) => (x * 100).toFixed(1);
     const render = () => {
       const before = {};
       Object.values(els).forEach((el) => { if (!el.hidden) before[el.dataset.id] = el.getBoundingClientRect().top; });
       groups.forEach(([box, list, top, ranked]) => {
         if (!box) return;
         [...list].sort((a, b) => b.v[cat] - a.v[cat]).forEach((m, i) => {
-          const el = els[m.id], t = $('.rh .trk', el), v = m.v[cat], lo = m.lo[cat], hi = m.hi[cat];
+          const el = els[m.id], t = $('.rh .trk', el), v = m.v[cat];
           el.hidden = i >= top;
           if (ranked) { el.classList.toggle('lead', i === 0); $('.rk', el).textContent = String(i + 1).padStart(2, '0'); }
           t.style.setProperty('--v', v * 100);
-          t.style.setProperty('--l', (lo == null ? v : lo) * 100);
-          t.style.setProperty('--w', lo == null ? 0 : (hi - lo) * 100);
-          $('.sc .v', el).textContent = f3(v);
-          $('.sc small', el).textContent = lo == null ? '' : f3(lo) + ' to ' + f3(hi);
+          $('.sc .v', el).textContent = f1(v);
           $$('.mt', el).forEach((r, k) => r.classList.toggle('on', k + 1 === cat));
           box.appendChild(el);
         });
@@ -252,6 +234,25 @@
       const b = e.target.closest('button'); if (!b || +b.dataset.i === cat) return;
       cat = +b.dataset.i; segTo(seg, cat); $$('button', seg).forEach((x) => x.setAttribute('aria-pressed', x === b));
       win.dataset.cat = CATS[cat]; S.select(cat); render();
+    });
+  }
+
+  /* ---- the runs table: sort by rank, cost, tokens or time; rows move to their new places (FLIP) */
+  const rtw = $('.rtw');
+  if (rtw) {
+    const seg = $('#rsort', rtw), body = $('tbody', rtw), KEYS = ['rank', 'cost', 'tok', 'time'];
+    const SOFT = getComputedStyle(root).getPropertyValue('--spring-soft').trim() || 'ease-out';
+    let k = 0;
+    seg.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b || +b.dataset.i === k) return;
+      k = +b.dataset.i; segTo(seg, k); $$('button', seg).forEach((x) => x.setAttribute('aria-pressed', x === b));
+      rtw.dataset.k = KEYS[k]; S.select(k);
+      const rows = $$('tr', body), before = new Map(rows.map((r) => [r, r.getBoundingClientRect().top]));
+      rows.sort((a, c) => (k ? c.dataset[KEYS[k]] - a.dataset[KEYS[k]] : a.dataset.rank - c.dataset.rank)).forEach((r) => body.appendChild(r));
+      if (!RM) rows.forEach((r) => {
+        const dy = before.get(r) - r.getBoundingClientRect().top;
+        if (dy) r.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'none' }], { duration: 280, easing: SOFT });
+      });
     });
   }
 
@@ -367,17 +368,17 @@
     };
     const block = (title, child) => { const b = el('div', 'blk'); b.append(el('span', 'bl', title), child); return b; };
     const sample = (it, i) => {
-      const a = el('article', 'sample'); a.setAttribute('aria-label', 'Sample item ' + (i + 1) + ' of ' + items.length);
-      a.append(block('System', tamil(el('p', 'ssys'), it.system)), block('Prompt', rich(el('div', 'stx'), it.prompt)));
+      const a = el('article', 'sample'); a.setAttribute('aria-label', 'Example question ' + (i + 1) + ' of ' + items.length);
+      a.append(block('What the model is told', tamil(el('p', 'ssys'), it.system)), block('The question', rich(el('div', 'stx'), it.prompt)));
       const gold = el('div', 'gold'), lab = (t) => { const s = el('span', 'bl'); s.append(el('i'), t); return s; };
       if (it.choices) {
         const ol = el('ol', 'choices');
         it.choices.forEach((c, j) => { const li = el('li', j === it.key ? 'key' : null); li.append(el('span', 'ltr', 'ABCD'.charAt(j)), rich(el('div', 'ct2'), c)); ol.append(li); });
         a.append(block('Choices', ol)); gold.append(lab('Answer ' + it.answer + ', marked above'));
       } else {
-        a.append(block('Expected format', el('p', 'ssys', data.format)));
-        if (it.answer) gold.append(lab('Gold answer'), rich(el('div', 'stx'), it.answer));
-        else gold.append(lab('No gold answer'), el('p', null, data.open_note));
+        a.append(block('Answer format', el('p', 'ssys', data.format)));
+        if (it.answer) gold.append(lab('The right answer'), rich(el('div', 'stx'), it.answer));
+        else gold.append(lab('No single right answer'), el('p', null, data.open_note));
       }
       const det = el('details', 'ansd'), sum = el('summary', 'cap q sm press');
       sum.append(el('span', 'a1', 'Show answer'), el('span', 'a2', 'Hide answer'));
@@ -387,7 +388,7 @@
     };
     let i = 0;
     const show = () => {
-      $('#vid').textContent = items[i].id; $('#vcount').textContent = (i + 1) + ' of ' + items.length;
+      $('#vcount').textContent = 'Question ' + (i + 1) + ' of ' + items.length;
       body.replaceChildren(sample(items[i], i));
       if (!RM) body.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.16,1,.3,1)' });
     };
