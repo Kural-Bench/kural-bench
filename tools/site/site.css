@@ -42,10 +42,11 @@ ul,ol{list-style:none}
 :focus:not(:focus-visible){outline:none}
 kbd,pre{font-family:var(--mono)}
 /* identifiers in text stay in Geist, set apart by weight; monospace is for code blocks and keys only */
-code{font:inherit;font-weight:500}
+code{font:inherit;font-weight:500;font-variant-ligatures:none;font-feature-settings:normal}
 [lang=ta]{font-feature-settings:normal}
 .lucide{width:16px;height:16px;flex:none;display:block;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .glyph{width:16px;height:16px;display:block;fill:currentColor}
+.glyph.hf{transform:scale(1.3)}
 .sp{flex:1}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .sprite{position:absolute;width:0;height:0;overflow:hidden}
@@ -79,7 +80,6 @@ code{font:inherit;font-weight:500}
 .seg.sm{--h:36px;--w:76px}.seg.sm>:is(button,a),.seg.sm .inv>span{font-size:13px}
 .seg.runs{--w:84px}
 .seg.cats{--h:40px;--w:96px}.seg.cats>:is(button,a),.seg.cats .inv>span{font-size:14px}
-.seg.flt{--h:48px;--w:92px}.seg.flt>:is(button,a),.seg.flt .inv>span{font-size:14px}
 .seg.wash{background:var(--wash)}
 
 /* ---- the bento ---- */
@@ -108,8 +108,8 @@ code{font:inherit;font-weight:500}
 .lede{margin-top:12px;font-size:15px;line-height:1.6;color:var(--ghost);max-width:52ch}
 .note{margin-top:16px;font-size:13px;line-height:1.6;color:var(--ghost)}
 .note.end{margin-top:auto;padding-top:32px}
-.note a,.lede a,.prose a,.ans a{color:var(--ink);box-shadow:inset 0 -1px 0 var(--edge-strong);transition:box-shadow var(--dur-tint)}
-@media (hover:hover){.note a:hover,.lede a:hover,.prose a:hover,.ans a:hover{box-shadow:inset 0 -1px 0 var(--ink)}}
+.note a,.lede a,.prose a,.ans a,.cav a,.faq dd a{color:var(--ink);box-shadow:inset 0 -1px 0 var(--edge-strong);transition:box-shadow var(--dur-tint)}
+@media (hover:hover){.note a:hover,.lede a:hover,.prose a:hover,.ans a:hover,.cav a:hover,.faq dd a:hover{box-shadow:inset 0 -1px 0 var(--ink)}}
 .prose{margin-top:24px;display:flex;flex-direction:column;gap:12px;font-size:15px;line-height:1.6;color:var(--ink2);max-width:68ch}
 .num{font-variant-numeric:tabular-nums}
 
@@ -141,6 +141,7 @@ code{font:inherit;font-weight:500}
 .crumbs [aria-current]{color:var(--ink2)}
 .ic{width:40px;height:40px;border-radius:999px;display:grid;place-items:center;background:var(--wash);color:var(--ink);flex:none}
 .ic[class*=" t-"]{background:color-mix(in oklch,var(--t) 14%,transparent);color:var(--t)}
+.ic.li{width:36px;height:36px}.ic.li .lucide{width:18px;height:18px}
 .card>.ic{margin-bottom:24px}
 .kf{margin-top:auto}
 .kf>div{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--edge)}
@@ -252,7 +253,6 @@ code{font:inherit;font-weight:500}
 /* a score track: 0 to 1 across, quarter ticks; the dot sits at --v (percent), the interval whisker spans --v ± --e */
 .trk{position:relative;height:24px;container-type:inline-size;background:linear-gradient(var(--edge),var(--edge)) 0 50%/100% 1px no-repeat,repeating-linear-gradient(to right,var(--edge-soft) 0 1px,transparent 1px 25%) 0 50%/100% 9px no-repeat}
 /* the interval runs from --l for --w (percent), so an interval that is not even about the score is drawn as it is */
-.ci{position:absolute;top:50%;left:0;width:1cqw;height:2px;margin-top:-1px;border-radius:2px;background:var(--faint);transform-origin:0 50%;transform:translateX(calc(var(--l,0) * 1cqw)) scaleX(var(--w,0));transition:transform 240ms var(--spring-soft)}
 .dot{position:absolute;top:50%;left:0;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:999px;background:var(--c7);box-shadow:0 0 0 2px var(--canvas);transform:translateX(calc(var(--v) * 1cqw));transition:transform 240ms var(--spring-soft)}
 :root[data-theme=dark] .dot{background:var(--c4)}
 .lead .rh .dot{background:var(--ink);width:12px;height:12px;margin:-6px 0 0 -6px}
@@ -297,13 +297,10 @@ code{font:inherit;font-weight:500}
 .lgd i.tk{width:1.5px;height:14px;border-radius:1px;background:var(--ghost)}
 
 /* ---- the leaderboard table: a mark and a hue per model, a bar to the score with its interval, the three tracks as columns */
-.lbw .axis,.lbw .rh,.lbw .mt{grid-template-columns:28px minmax(0,1.5fr) minmax(0,2fr) repeat(3,56px) 88px 16px;grid-template-areas:"rk nm tr t1 t2 t3 sc ch"}
+.lbw .axis,.lbw .rh,.lbw .mt{grid-template-columns:28px minmax(0,1.5fr) minmax(0,2.5fr) 88px 16px;grid-template-areas:"rk nm tr sc ch"}
 .lbw .dg{padding:4px 12px 16px}
 .lbw .mt>span:first-child{grid-area:nm;padding-left:26px}.lbw .mt .trk{grid-area:tr}.lbw .mt b{grid-area:sc}.lbw .mt>span:last-child{grid-area:ch}
 .lbw .prov{margin-left:70px}
-.lbw .tv{text-align:right;font-size:13px;color:var(--ghost);font-variant-numeric:tabular-nums;transition:color var(--dur-tint)}
-.lbw .axis .tv{font-size:12px}
-.lbw[data-cat=text] .tv1,.lbw[data-cat=meaning] .tv2,.lbw[data-cat=metre] .tv3{color:var(--ink);font-weight:500}
 .nh{display:flex;align-items:center;gap:10px;min-width:0}
 .nh>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mk{display:block;width:16px;height:16px;flex:none}
@@ -315,7 +312,6 @@ i.mk-x{box-sizing:border-box;border-radius:50%;border:1.5px dashed var(--faint)}
 .fill{position:absolute;left:0;top:50%;height:10px;margin-top:-5px;width:calc(var(--v) * 1cqw);border-radius:5px;background:var(--c);transition:width 420ms var(--spring-soft)}
 .mt .trk::before,.mt .fill{height:6px;margin-top:-3px;border-radius:3px}
 .mt .fill{background:var(--t)}
-.lbw .ci{z-index:1;height:2px;margin-top:-1px;background:color-mix(in oklab,var(--ink) 50%,transparent)}
 .lbw .ref .fill{background:var(--faint)}
 
 /* ---- the findings: the headline per model, then every model by Meaning (across) and Metre (up); a tap follows a model */
@@ -379,7 +375,6 @@ button.hb-r{cursor:pointer}
 .hm .rn{position:sticky;left:0;z-index:1;padding:0 16px 0 4px;background:var(--canvas);text-align:left;font-size:13px;font-weight:450;color:var(--ink);white-space:nowrap;vertical-align:middle}
 .hm .rn .mk{display:inline-block;margin-right:10px;vertical-align:-3px}
 .hm td.c{position:relative;height:36px;min-width:44px;border-radius:6px;text-align:center;color:var(--ink);background:color-mix(in oklab,var(--t) calc(var(--v) * .62%),var(--canvas))}
-.hm td.c.fl::after{content:"";position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--red)}
 .hm tr.fm{cursor:pointer}
 .hm tr.hi .rn{font-weight:550}
 .hm-rule>*{border-top:6px solid transparent}
@@ -464,8 +459,6 @@ button.hb-r{cursor:pointer}
 @media (hover:hover){.viewer .vn .circ:hover{background:var(--wash);color:var(--ink);transition-duration:var(--dur-tint)}}
 .sample{padding:8px 12px 4px}
 .sample+.sample{margin-top:12px;padding-top:20px;border-top:1px solid var(--edge-soft)}
-.sid{margin-bottom:12px;font-size:13px;color:var(--ghost);font-variant-numeric:tabular-nums}
-.js .sid{display:none}
 .blk+.blk{margin-top:20px}
 .bl{display:block;margin-bottom:8px;font-size:13px;font-weight:500;color:var(--ghost)}
 .ssys{font-size:14px;line-height:1.6;color:var(--ghost)}
@@ -609,6 +602,93 @@ main:focus{outline:none}
 .hdr .brand{view-transition-name:hbrand}.hdr .hsearch{view-transition-name:hsearch}.hdr #nav{view-transition-name:hnav}.mbar{view-transition-name:mbar}
 ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation-duration:var(--dur-overlay);animation-timing-function:var(--ease-snap)}
 
+/* ---- what it asks: the three skills side by side ---- */
+.sk3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:32px;row-gap:40px;margin-top:40px}
+.sk{display:flex;flex-direction:column}
+.skh{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:var(--ink)}
+.skh i{width:8px;height:8px;border-radius:999px;background:var(--t);flex:none}
+.skq{margin-top:8px;font-size:19px;font-weight:500;line-height:1.35;color:var(--ink)}
+.ska{margin-top:8px;font-size:15px;line-height:1.6;color:var(--ghost)}
+.sk ul{margin:16px -12px 0}
+.sk li+li{border-top:1px solid var(--edge-soft)}
+.sk li a{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 12px;border-radius:12px;font-size:15px;line-height:1.4;color:var(--ink2);transition:background-color var(--dur-afterglow) var(--ease-snap)}
+.sk li a>span:not(.ic){flex:1}
+.sk li .lucide{color:var(--ghost)}
+@media (hover:hover){.sk li a:hover{background:var(--wash);transition-duration:var(--dur-tint)}.sk li a:hover .lucide{color:var(--ink)}}
+.sko{margin-top:20px;font-size:13px;color:var(--ghost)}
+.sko+ul{margin-top:4px}
+#measures>.note{margin-top:40px}
+/* ---- how answers are marked: a label and a rule per row ---- */
+.mrk{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:24px;font-size:15px;line-height:1.5}
+.mrk>div{display:contents}
+.mrk dt,.mrk dd{display:flex;align-items:center;padding-block:12px;border-top:1px solid var(--edge-soft)}
+.mrk dt{gap:12px;font-weight:500;color:var(--ink)}.mrk dd{color:var(--ghost)}
+.mrk+.prose{margin-top:24px}
+#how .eq{margin-top:40px}
+/* ---- ruled lists: caveats, good to know ---- */
+.cav>li{display:flex;align-items:center;gap:16px;padding-block:12px;border-top:1px solid var(--edge-soft);font-size:15px;line-height:1.6;color:var(--ink2)}
+.card>.cav{margin-top:24px}
+.cav.c2{display:grid;grid-template-columns:1fr 1fr;column-gap:40px}
+.cav code{white-space:nowrap}
+.rt-s{margin-top:32px}
+.rt{width:100%;min-width:920px;border-collapse:collapse;font-size:14px;line-height:20px;font-variant-numeric:tabular-nums}
+.rt th,.rt td{padding:12px 20px 12px 0;border-top:1px solid var(--edge-soft);text-align:left;vertical-align:middle;white-space:nowrap;color:var(--ink2)}
+.rt thead th{padding-block:0 10px;border-top:0;font-size:12px;font-weight:400;color:var(--ghost)}
+.rt .rn{position:sticky;left:0;z-index:1;background:var(--card);font-weight:450;color:var(--ink)}
+.rt .n{text-align:right}
+.rt .nil{color:var(--faint)}
+.rt .f{padding-right:0;text-align:right}
+.rt .f a{display:inline-flex;align-items:center;gap:4px;color:var(--ink)}
+.rt .f .lucide{width:14px;height:14px;color:var(--ghost)}
+@media (hover:hover){.rt .f a:hover .lucide{color:var(--ink)}}
+.gk{font-size:15px;font-weight:500;color:var(--ink);margin-bottom:8px}
+.cbox.inl{flex:none}
+.fnd.one{grid-template-columns:minmax(0,1fr);max-width:760px}
+/* ---- the tasks: two columns of rows inside each skill card ---- */
+.lst.go.tk{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
+.lst.go.tk>a{display:grid;grid-template-columns:36px minmax(0,1fr) 16px;column-gap:16px;padding-right:12px}
+.lst.go.tk>a>.lucide{position:static}
+.lst.go.tk>a::before{content:"";position:absolute;left:12px;right:12px;top:-2.5px;border-top:1px solid var(--edge-soft)}
+.tlist>.sub{padding-top:32px}
+.tlist>.note{margin-top:0;margin-bottom:12px}
+/* ---- a task's side card and its researcher block ---- */
+.kv.gl{margin-top:auto;padding-top:24px}
+.kv.gl>div{grid-template-columns:112px minmax(0,1fr);align-items:baseline;border-top-color:var(--edge)}
+.kv.gl b{text-align:left;line-height:1.5}
+.kv.gl small{display:block;margin-top:2px;font-size:13px;font-weight:400;color:var(--ghost)}
+.kv.gl+.kfn{margin-top:16px;font-size:14px}
+.rsd{margin-top:40px}
+.rsd .rsb{padding:0 12px 16px;animation:settle var(--dur-enter) var(--ease-enter)}
+.rsd .kv{margin-top:8px}
+@media (max-width:60rem){
+  .sk3{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:38rem){
+  .mrk{grid-template-columns:minmax(0,1fr)}.mrk dd{border-top:0;padding-top:0;padding-left:48px}
+  .lst.go.tk{grid-template-columns:minmax(0,1fr)}
+}
+
+/* ---- the dataset it is built on: a link in the hero, then its own card ---- */
+.cap.src{margin-top:24px;padding-left:10px;gap:10px}
+.cap.src img{width:34px;height:auto;flex:none}
+.srcm{display:block;width:160px;height:auto;margin-bottom:32px}
+.srcl{margin-top:24px}
+.prf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:32px;margin-top:48px}
+.prf>div{display:flex;flex-direction:column;gap:4px;padding-block:20px;border-top:1px solid var(--edge-soft)}
+.prf b{font-size:var(--h2);font-weight:480;letter-spacing:-.016em;line-height:1.2;color:var(--ink);font-variant-numeric:tabular-nums}
+.prf span{font-size:14px;line-height:1.5;color:var(--ghost)}
+@media (max-width:60rem){.prf{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:38rem){.cap.src{height:auto;min-height:48px;padding-block:8px;white-space:normal;text-align:left}}
+
+/* ---- questions: two groups side by side, every answer shown ---- */
+.faq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:64px;row-gap:40px;margin-top:40px}
+.fgh{padding-bottom:12px;font-size:13px;color:var(--ghost)}
+.faq dl>div{padding-block:20px;border-top:1px solid var(--edge-soft)}
+.faq dt{display:flex;align-items:center;gap:16px;font-size:16px;font-weight:500;line-height:1.5;color:var(--ink)}
+.faq dd{margin-top:4px;padding-left:52px;font-size:15px;line-height:1.6;color:var(--ghost)}
+@media (max-width:60rem){.faq{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:60rem){.cav.c2{grid-template-columns:minmax(0,1fr)}}
+
 /* ---- 60rem: every row stacks ---- */
 @media (max-width:60rem){
   .s8,.s4,.s7,.s5,.s6{grid-column:span 12}
@@ -656,7 +736,6 @@ main:focus{outline:none}
   .win{padding:4px}.wbar{margin:0 -4px 4px}
   .seg.runs{--w:calc((100vw - 2 * var(--m) - 2 * var(--pad) - 62px) / 4)}.seg.runs>:is(button,a),.seg.runs .inv>span{font-size:13px}
   .seg.cats{--w:calc((100vw - 2 * var(--m) - 2 * var(--pad) - 14px) / 4)}
-  .seg.flt{--w:calc((100vw - 2 * var(--m) - 2 * var(--pad) - 6px) / 5);--h:44px}.seg.flt>:is(button,a),.seg.flt .inv>span{font-size:13px}
   .lst.go>a{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:4px;padding-right:40px}
   .lst.go>a>span:first-child{flex-basis:100%}
   .lst.go>a>.st{text-align:left}
@@ -686,7 +765,6 @@ main:focus{outline:none}
 @media (max-width:60rem){
   .fnd{grid-template-columns:minmax(0,1fr);row-gap:40px}
   .lbw .axis,.lbw .rh,.lbw .mt{grid-template-columns:28px minmax(0,1.4fr) minmax(0,2fr) 88px 16px;grid-template-areas:"rk nm tr sc ch"}
-  .lbw .tv{display:none}
 }
 @media (max-width:38rem){
   .lbw .axis{grid-template-columns:20px minmax(0,1fr) auto 16px}

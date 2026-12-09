@@ -50,10 +50,11 @@ ul,ol{list-style:none}
 :focus:not(:focus-visible){outline:none}
 kbd,pre{font-family:var(--mono)}
 /* identifiers in text stay in Geist, set apart by weight; monospace is for code blocks and keys only */
-code{font:inherit;font-weight:500}
+code{font:inherit;font-weight:500;font-variant-ligatures:none;font-feature-settings:normal}
 [lang=ta]{font-feature-settings:normal}
 .lucide{width:16px;height:16px;flex:none;display:block;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .glyph{width:16px;height:16px;display:block;fill:currentColor}
+.glyph.hf{transform:scale(1.3)}
 .sp{flex:1}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .sprite{position:absolute;width:0;height:0;overflow:hidden}
@@ -87,7 +88,6 @@ code{font:inherit;font-weight:500}
 .seg.sm{--h:36px;--w:76px}.seg.sm>:is(button,a),.seg.sm .inv>span{font-size:13px}
 .seg.runs{--w:84px}
 .seg.cats{--h:40px;--w:96px}.seg.cats>:is(button,a),.seg.cats .inv>span{font-size:14px}
-.seg.flt{--h:48px;--w:92px}.seg.flt>:is(button,a),.seg.flt .inv>span{font-size:14px}
 .seg.wash{background:var(--wash)}
 
 /* ---- the bento ---- */
@@ -116,8 +116,8 @@ code{font:inherit;font-weight:500}
 .lede{margin-top:12px;font-size:15px;line-height:1.6;color:var(--ghost);max-width:52ch}
 .note{margin-top:16px;font-size:13px;line-height:1.6;color:var(--ghost)}
 .note.end{margin-top:auto;padding-top:32px}
-.note a,.lede a,.prose a,.ans a{color:var(--ink);box-shadow:inset 0 -1px 0 var(--edge-strong);transition:box-shadow var(--dur-tint)}
-@media (hover:hover){.note a:hover,.lede a:hover,.prose a:hover,.ans a:hover{box-shadow:inset 0 -1px 0 var(--ink)}}
+.note a,.lede a,.prose a,.ans a,.cav a,.faq dd a{color:var(--ink);box-shadow:inset 0 -1px 0 var(--edge-strong);transition:box-shadow var(--dur-tint)}
+@media (hover:hover){.note a:hover,.lede a:hover,.prose a:hover,.ans a:hover,.cav a:hover,.faq dd a:hover{box-shadow:inset 0 -1px 0 var(--ink)}}
 .prose{margin-top:24px;display:flex;flex-direction:column;gap:12px;font-size:15px;line-height:1.6;color:var(--ink2);max-width:68ch}
 .num{font-variant-numeric:tabular-nums}
 
@@ -149,6 +149,7 @@ code{font:inherit;font-weight:500}
 .crumbs [aria-current]{color:var(--ink2)}
 .ic{width:40px;height:40px;border-radius:999px;display:grid;place-items:center;background:var(--wash);color:var(--ink);flex:none}
 .ic[class*=" t-"]{background:color-mix(in oklch,var(--t) 14%,transparent);color:var(--t)}
+.ic.li{width:36px;height:36px}.ic.li .lucide{width:18px;height:18px}
 .card>.ic{margin-bottom:24px}
 .kf{margin-top:auto}
 .kf>div{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--edge)}
@@ -260,7 +261,6 @@ code{font:inherit;font-weight:500}
 /* a score track: 0 to 1 across, quarter ticks; the dot sits at --v (percent), the interval whisker spans --v ± --e */
 .trk{position:relative;height:24px;container-type:inline-size;background:linear-gradient(var(--edge),var(--edge)) 0 50%/100% 1px no-repeat,repeating-linear-gradient(to right,var(--edge-soft) 0 1px,transparent 1px 25%) 0 50%/100% 9px no-repeat}
 /* the interval runs from --l for --w (percent), so an interval that is not even about the score is drawn as it is */
-.ci{position:absolute;top:50%;left:0;width:1cqw;height:2px;margin-top:-1px;border-radius:2px;background:var(--faint);transform-origin:0 50%;transform:translateX(calc(var(--l,0) * 1cqw)) scaleX(var(--w,0));transition:transform 240ms var(--spring-soft)}
 .dot{position:absolute;top:50%;left:0;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:999px;background:var(--c7);box-shadow:0 0 0 2px var(--canvas);transform:translateX(calc(var(--v) * 1cqw));transition:transform 240ms var(--spring-soft)}
 :root[data-theme=dark] .dot{background:var(--c4)}
 .lead .rh .dot{background:var(--ink);width:12px;height:12px;margin:-6px 0 0 -6px}
@@ -305,13 +305,10 @@ code{font:inherit;font-weight:500}
 .lgd i.tk{width:1.5px;height:14px;border-radius:1px;background:var(--ghost)}
 
 /* ---- the leaderboard table: a mark and a hue per model, a bar to the score with its interval, the three tracks as columns */
-.lbw .axis,.lbw .rh,.lbw .mt{grid-template-columns:28px minmax(0,1.5fr) minmax(0,2fr) repeat(3,56px) 88px 16px;grid-template-areas:"rk nm tr t1 t2 t3 sc ch"}
+.lbw .axis,.lbw .rh,.lbw .mt{grid-template-columns:28px minmax(0,1.5fr) minmax(0,2.5fr) 88px 16px;grid-template-areas:"rk nm tr sc ch"}
 .lbw .dg{padding:4px 12px 16px}
 .lbw .mt>span:first-child{grid-area:nm;padding-left:26px}.lbw .mt .trk{grid-area:tr}.lbw .mt b{grid-area:sc}.lbw .mt>span:last-child{grid-area:ch}
 .lbw .prov{margin-left:70px}
-.lbw .tv{text-align:right;font-size:13px;color:var(--ghost);font-variant-numeric:tabular-nums;transition:color var(--dur-tint)}
-.lbw .axis .tv{font-size:12px}
-.lbw[data-cat=text] .tv1,.lbw[data-cat=meaning] .tv2,.lbw[data-cat=metre] .tv3{color:var(--ink);font-weight:500}
 .nh{display:flex;align-items:center;gap:10px;min-width:0}
 .nh>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mk{display:block;width:16px;height:16px;flex:none}
@@ -323,7 +320,6 @@ i.mk-x{box-sizing:border-box;border-radius:50%;border:1.5px dashed var(--faint)}
 .fill{position:absolute;left:0;top:50%;height:10px;margin-top:-5px;width:calc(var(--v) * 1cqw);border-radius:5px;background:var(--c);transition:width 420ms var(--spring-soft)}
 .mt .trk::before,.mt .fill{height:6px;margin-top:-3px;border-radius:3px}
 .mt .fill{background:var(--t)}
-.lbw .ci{z-index:1;height:2px;margin-top:-1px;background:color-mix(in oklab,var(--ink) 50%,transparent)}
 .lbw .ref .fill{background:var(--faint)}
 
 /* ---- the findings: the headline per model, then every model by Meaning (across) and Metre (up); a tap follows a model */
@@ -387,7 +383,6 @@ button.hb-r{cursor:pointer}
 .hm .rn{position:sticky;left:0;z-index:1;padding:0 16px 0 4px;background:var(--canvas);text-align:left;font-size:13px;font-weight:450;color:var(--ink);white-space:nowrap;vertical-align:middle}
 .hm .rn .mk{display:inline-block;margin-right:10px;vertical-align:-3px}
 .hm td.c{position:relative;height:36px;min-width:44px;border-radius:6px;text-align:center;color:var(--ink);background:color-mix(in oklab,var(--t) calc(var(--v) * .62%),var(--canvas))}
-.hm td.c.fl::after{content:"";position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--red)}
 .hm tr.fm{cursor:pointer}
 .hm tr.hi .rn{font-weight:550}
 .hm-rule>*{border-top:6px solid transparent}
@@ -472,8 +467,6 @@ button.hb-r{cursor:pointer}
 @media (hover:hover){.viewer .vn .circ:hover{background:var(--wash);color:var(--ink);transition-duration:var(--dur-tint)}}
 .sample{padding:8px 12px 4px}
 .sample+.sample{margin-top:12px;padding-top:20px;border-top:1px solid var(--edge-soft)}
-.sid{margin-bottom:12px;font-size:13px;color:var(--ghost);font-variant-numeric:tabular-nums}
-.js .sid{display:none}
 .blk+.blk{margin-top:20px}
 .bl{display:block;margin-bottom:8px;font-size:13px;font-weight:500;color:var(--ghost)}
 .ssys{font-size:14px;line-height:1.6;color:var(--ghost)}
@@ -617,6 +610,93 @@ main:focus{outline:none}
 .hdr .brand{view-transition-name:hbrand}.hdr .hsearch{view-transition-name:hsearch}.hdr #nav{view-transition-name:hnav}.mbar{view-transition-name:mbar}
 ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation-duration:var(--dur-overlay);animation-timing-function:var(--ease-snap)}
 
+/* ---- what it asks: the three skills side by side ---- */
+.sk3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:32px;row-gap:40px;margin-top:40px}
+.sk{display:flex;flex-direction:column}
+.skh{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:var(--ink)}
+.skh i{width:8px;height:8px;border-radius:999px;background:var(--t);flex:none}
+.skq{margin-top:8px;font-size:19px;font-weight:500;line-height:1.35;color:var(--ink)}
+.ska{margin-top:8px;font-size:15px;line-height:1.6;color:var(--ghost)}
+.sk ul{margin:16px -12px 0}
+.sk li+li{border-top:1px solid var(--edge-soft)}
+.sk li a{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 12px;border-radius:12px;font-size:15px;line-height:1.4;color:var(--ink2);transition:background-color var(--dur-afterglow) var(--ease-snap)}
+.sk li a>span:not(.ic){flex:1}
+.sk li .lucide{color:var(--ghost)}
+@media (hover:hover){.sk li a:hover{background:var(--wash);transition-duration:var(--dur-tint)}.sk li a:hover .lucide{color:var(--ink)}}
+.sko{margin-top:20px;font-size:13px;color:var(--ghost)}
+.sko+ul{margin-top:4px}
+#measures>.note{margin-top:40px}
+/* ---- how answers are marked: a label and a rule per row ---- */
+.mrk{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:24px;font-size:15px;line-height:1.5}
+.mrk>div{display:contents}
+.mrk dt,.mrk dd{display:flex;align-items:center;padding-block:12px;border-top:1px solid var(--edge-soft)}
+.mrk dt{gap:12px;font-weight:500;color:var(--ink)}.mrk dd{color:var(--ghost)}
+.mrk+.prose{margin-top:24px}
+#how .eq{margin-top:40px}
+/* ---- ruled lists: caveats, good to know ---- */
+.cav>li{display:flex;align-items:center;gap:16px;padding-block:12px;border-top:1px solid var(--edge-soft);font-size:15px;line-height:1.6;color:var(--ink2)}
+.card>.cav{margin-top:24px}
+.cav.c2{display:grid;grid-template-columns:1fr 1fr;column-gap:40px}
+.cav code{white-space:nowrap}
+.rt-s{margin-top:32px}
+.rt{width:100%;min-width:920px;border-collapse:collapse;font-size:14px;line-height:20px;font-variant-numeric:tabular-nums}
+.rt th,.rt td{padding:12px 20px 12px 0;border-top:1px solid var(--edge-soft);text-align:left;vertical-align:middle;white-space:nowrap;color:var(--ink2)}
+.rt thead th{padding-block:0 10px;border-top:0;font-size:12px;font-weight:400;color:var(--ghost)}
+.rt .rn{position:sticky;left:0;z-index:1;background:var(--card);font-weight:450;color:var(--ink)}
+.rt .n{text-align:right}
+.rt .nil{color:var(--faint)}
+.rt .f{padding-right:0;text-align:right}
+.rt .f a{display:inline-flex;align-items:center;gap:4px;color:var(--ink)}
+.rt .f .lucide{width:14px;height:14px;color:var(--ghost)}
+@media (hover:hover){.rt .f a:hover .lucide{color:var(--ink)}}
+.gk{font-size:15px;font-weight:500;color:var(--ink);margin-bottom:8px}
+.cbox.inl{flex:none}
+.fnd.one{grid-template-columns:minmax(0,1fr);max-width:760px}
+/* ---- the tasks: two columns of rows inside each skill card ---- */
+.lst.go.tk{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
+.lst.go.tk>a{display:grid;grid-template-columns:36px minmax(0,1fr) 16px;column-gap:16px;padding-right:12px}
+.lst.go.tk>a>.lucide{position:static}
+.lst.go.tk>a::before{content:"";position:absolute;left:12px;right:12px;top:-2.5px;border-top:1px solid var(--edge-soft)}
+.tlist>.sub{padding-top:32px}
+.tlist>.note{margin-top:0;margin-bottom:12px}
+/* ---- a task's side card and its researcher block ---- */
+.kv.gl{margin-top:auto;padding-top:24px}
+.kv.gl>div{grid-template-columns:112px minmax(0,1fr);align-items:baseline;border-top-color:var(--edge)}
+.kv.gl b{text-align:left;line-height:1.5}
+.kv.gl small{display:block;margin-top:2px;font-size:13px;font-weight:400;color:var(--ghost)}
+.kv.gl+.kfn{margin-top:16px;font-size:14px}
+.rsd{margin-top:40px}
+.rsd .rsb{padding:0 12px 16px;animation:settle var(--dur-enter) var(--ease-enter)}
+.rsd .kv{margin-top:8px}
+@media (max-width:60rem){
+  .sk3{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:38rem){
+  .mrk{grid-template-columns:minmax(0,1fr)}.mrk dd{border-top:0;padding-top:0;padding-left:48px}
+  .lst.go.tk{grid-template-columns:minmax(0,1fr)}
+}
+
+/* ---- the dataset it is built on: a link in the hero, then its own card ---- */
+.cap.src{margin-top:24px;padding-left:10px;gap:10px}
+.cap.src img{width:34px;height:auto;flex:none}
+.srcm{display:block;width:160px;height:auto;margin-bottom:32px}
+.srcl{margin-top:24px}
+.prf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:32px;margin-top:48px}
+.prf>div{display:flex;flex-direction:column;gap:4px;padding-block:20px;border-top:1px solid var(--edge-soft)}
+.prf b{font-size:var(--h2);font-weight:480;letter-spacing:-.016em;line-height:1.2;color:var(--ink);font-variant-numeric:tabular-nums}
+.prf span{font-size:14px;line-height:1.5;color:var(--ghost)}
+@media (max-width:60rem){.prf{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:38rem){.cap.src{height:auto;min-height:48px;padding-block:8px;white-space:normal;text-align:left}}
+
+/* ---- questions: two groups side by side, every answer shown ---- */
+.faq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:64px;row-gap:40px;margin-top:40px}
+.fgh{padding-bottom:12px;font-size:13px;color:var(--ghost)}
+.faq dl>div{padding-block:20px;border-top:1px solid var(--edge-soft)}
+.faq dt{display:flex;align-items:center;gap:16px;font-size:16px;font-weight:500;line-height:1.5;color:var(--ink)}
+.faq dd{margin-top:4px;padding-left:52px;font-size:15px;line-height:1.6;color:var(--ghost)}
+@media (max-width:60rem){.faq{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:60rem){.cav.c2{grid-template-columns:minmax(0,1fr)}}
+
 /* ---- 60rem: every row stacks ---- */
 @media (max-width:60rem){
   .s8,.s4,.s7,.s5,.s6{grid-column:span 12}
@@ -664,7 +744,6 @@ main:focus{outline:none}
   .win{padding:4px}.wbar{margin:0 -4px 4px}
   .seg.runs{--w:calc((100vw - 2 * var(--m) - 2 * var(--pad) - 62px) / 4)}.seg.runs>:is(button,a),.seg.runs .inv>span{font-size:13px}
   .seg.cats{--w:calc((100vw - 2 * var(--m) - 2 * var(--pad) - 14px) / 4)}
-  .seg.flt{--w:calc((100vw - 2 * var(--m) - 2 * var(--pad) - 6px) / 5);--h:44px}.seg.flt>:is(button,a),.seg.flt .inv>span{font-size:13px}
   .lst.go>a{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:4px;padding-right:40px}
   .lst.go>a>span:first-child{flex-basis:100%}
   .lst.go>a>.st{text-align:left}
@@ -694,7 +773,6 @@ main:focus{outline:none}
 @media (max-width:60rem){
   .fnd{grid-template-columns:minmax(0,1fr);row-gap:40px}
   .lbw .axis,.lbw .rh,.lbw .mt{grid-template-columns:28px minmax(0,1.4fr) minmax(0,2fr) 88px 16px;grid-template-areas:"rk nm tr sc ch"}
-  .lbw .tv{display:none}
 }
 @media (max-width:38rem){
   .lbw .axis{grid-template-columns:20px minmax(0,1fr) auto 16px}
@@ -733,140 +811,114 @@ main:focus{outline:none}
 .v-00ecd2ee{--v:34.21}
 .v-016759b9{--v:77.52}
 .v-0220122f{--v:25.11}
-.v-0420dc9a{--l:18.27;--v:19.07;--w:1.67}
 .v-0570303d{--v:76.54}
-.v-0700e653{--l:90.81;--v:94.29;--w:6.7}
 .v-07d9ca5a{--v:53.98}
 .v-0d0fb266{--i:4;--v:64.82}
-.v-0da66ad8{--v:25.45}
-.v-0deecf8d{--l:82.73;--v:84.41;--w:3.04}
 .v-0fccdc75{--v:12.24}
 .v-10a05471{--i:9;--v:43.31}
+.v-138c39ec{--v:71.16}
+.v-141268e3{--v:47.51}
+.v-14f7dbe7{--v:70.52}
+.v-15f5fe05{--v:66.91}
+.v-1779da27{--y:87.5}
 .v-17f0f8f2{--y:0}
-.v-182ef27f{--l:67.66;--v:72.25;--w:9.3}
 .v-197d1b9c{--v:2.41}
 .v-19cb1349{--v:57.74}
-.v-1b3005f6{--l:10.47;--v:12.3;--w:3.67}
 .v-1bc1258e{--y:100}
-.v-1bd19540{--v:23.91}
 .v-1c91b9d5{--x:100}
 .v-1e3e8425{--v:39.39}
-.v-1f622dfd{--l:19.73;--v:20.56;--w:1.6}
-.v-1ffd29fc{--v:22.8}
 .v-20790f3b{--v:48.7}
-.v-226a31fd{--v:76.24}
-.v-234bf22b{--l:63.22;--v:64.82;--w:3.18}
-.v-2457a26a{--i:11;--v:25.7}
+.v-20ffcb29{--v:68.12}
 .v-255a41d6{--v:49.96}
-.v-25ee111c{--l:25.68;--v:27.06;--w:2.71}
 .v-260f9f13{--v:69.22}
 .v-284c6754{--v:88.89}
 .v-286683a1{--v:52.17}
 .v-29661d24{--v:95.71}
 .v-29fd08bf{--v:58.65}
-.v-2a69f5f8{--v:23.68}
-.v-2aa9cbb7{--v:30.6}
 .v-2b167874{--v:49.85}
-.v-2bfd6865{--v:24.29}
 .v-2d318405{--v:31.97}
 .v-2f3963bd{--v:65.49}
-.v-303c2dd0{--v:25.38}
-.v-319f36e1{--l:45.72;--v:47.51;--w:3.75}
 .v-31afefac{--v:92.78}
-.v-3597f2ab{--v:25.56}
+.v-335f1d37{--v:51.58}
 .v-35c85d49{--v:21.65}
-.v-35d78ef5{--v:38.25}
 .v-3726d786{--v:91.88}
-.v-377bfe39{--l:23.96;--v:25.7;--w:3.57}
-.v-38b821fe{--v:48.59}
-.v-395c0b28{--l:20.53;--v:22.29;--w:3.48}
 .v-3b32ed6f{--i:8;--v:47.1}
-.v-3b433624{--l:39.24;--v:44.33;--w:9.97}
 .v-3b99a652{--v:55.33}
 .v-3c0bbd42{--v:7.89}
 .v-3d28df9f{--v:0.3}
 .v-3e40d42d{--v:53.23}
-.v-3e70d7d5{--l:33.15;--v:34.93;--w:3.57}
 .v-415063a1{--v:57.44}
 .v-41e9328b{--v:66.17}
+.v-4218f32e{--v:83.12}
 .v-42396d44{--v:69.71}
 .v-42b6054c{--v:46.09}
-.v-45b4350f{--v:26.09}
-.v-46fc7170{--l:97.97;--v:98.46;--w:0.98}
-.v-474df962{--v:25.26}
+.v-46abe24f{--v:54.38}
 .v-49154b05{--i:6;--v:54.38}
-.v-49bcb71e{--v:26.43}
-.v-49e7496c{--l:10.58;--v:12.37;--w:3.6}
+.v-4934dc54{--v:47.1}
 .v-4a0bf506{--v:60.75}
+.v-4c0e646b{--v:16.23}
 .v-4d2d0bcd{--v:0.27}
 .v-4ffd47ac{--v:27.24}
-.v-5182934c{--v:26.62}
 .v-52e116ca{--i:5;--v:57.6}
-.v-52e1afb7{--l:88.87;--v:90.25;--w:2.5}
 .v-535a5796{--i:8;--x:61.5;--y:83.77}
 .v-5371e2c1{--v:0.15}
 .v-53e176aa{--i:0;--x:84.06;--y:15.59}
-.v-53e72386{--l:49.77;--v:51.58;--w:3.61}
 .v-5441250e{--v:21.25}
 .v-547a0f49{--v:94.89}
 .v-549b4c30{--i:2;--x:87.97;--y:52.75}
 .v-54aa5e27{--v:32.48}
 .v-57141425{--v:16.92}
 .v-57bf9475{--i:9;--x:36.24;--y:79.44}
-.v-57dc9730{--ch:57}
 .v-590603ec{--v:26.99}
 .v-59cb2d3b{--i:3;--x:94.29;--y:71.73}
 .v-59cfcc95{--v:99.85}
 .v-5a580733{--v:99.7}
+.v-5a5fa565{--v:80.75}
 .v-5b3ab7a2{--v:73.01}
-.v-5bc92998{--v:22.11}
 .v-5c124bc6{--v:91.28}
 .v-5ceba627{--v:10.98}
-.v-5d57535e{--l:45.1;--v:47.25;--w:4.13}
 .v-5dfbd31f{--v:42.22}
 .v-5ed5f41b{--x:80}
 .v-5f38ac7a{--v:19.4}
 .v-6055c6c1{--v:87.22}
 .v-60f96d3e{--v:59.35}
 .v-61d8e960{--v:97.89}
-.v-62ef071d{--l:53.59;--v:58.63;--w:10.23}
 .v-632c80ca{--i:1;--v:72.06}
-.v-632f8e4d{--v:47.78}
+.v-635194ea{--v:27.06}
 .v-636b38e8{--v:97.75}
 .v-6377da76{--v:42.41}
-.v-6498b4a1{--l:69.48;--v:71.16;--w:3.39}
 .v-66e6a021{--v:35.04}
 .v-67acc154{--v:7.82}
-.v-67eab4d7{--l:30.22;--v:35.4;--w:10.24}
 .v-6802ae14{--v:16.54}
-.v-68803b06{--l:41.19;--v:46.38;--w:10.75}
-.v-69ade01b{--l:41.39;--v:43.31;--w:3.95}
 .v-6a6b4c44{--v:50}
 .v-6aa18d8b{--i:2;--v:71.16}
+.v-6b7e732b{--v:75.33}
 .v-6b88f47a{--v:97.22}
 .v-6ba9f9ae{--v:41.43}
 .v-6cec3872{--i:7;--v:47.51}
 .v-6da7b2c1{--v:28.57}
-.v-7001397f{--v:92.04}
+.v-711af0da{--v:96.88}
 .v-714d83d3{--v:1.73}
 .v-7258cda3{--v:97.07}
 .v-72a5f479{--v:97.29}
+.v-72f1bcc5{--v:46.38}
+.v-733806ef{--v:35.4}
+.v-73dd2d1b{--v:17.81}
 .v-74159a23{--v:59.77}
-.v-741789d9{--l:93.08;--v:93.98;--w:1.77}
+.v-748d15b8{--v:28.27}
+.v-74c17a6d{--v:41.24}
+.v-74cad4ae{--v:94.29}
 .v-74feb0c2{--v:83.43}
-.v-75c78c66{--v:48.89}
-.v-794b2909{--v:24.34}
+.v-7822a5ba{--v:13.04}
 .v-79c479e1{--v:98.27}
 .v-7a645dbc{--v:7.07}
+.v-7c6548d6{--v:92.03}
 .v-7c9d4021{--v:56.67}
-.v-7d98d27f{--v:12.15}
+.v-7d40af0d{--v:33.27}
 .v-7e9bdc25{--v:40.26}
 .v-7f1015d3{--v:76.67}
-.v-7f4aba0a{--v:41.41}
 .v-7fd59e46{--v:60.6}
-.v-806090e0{--v:37.67}
 .v-80a5570c{--v:22.28}
-.v-813c63e2{--l:6.43;--v:6.65;--w:0.43}
 .v-84e45f61{--v:20.3}
 .v-8718ec6c{--v:32.1}
 .v-87a5b381{--v:77.89}
@@ -877,88 +929,72 @@ main:focus{outline:none}
 .v-89e3eb7e{--v:84.44}
 .v-89ea910e{--v:93.38}
 .v-8b4351ba{--v:68.95}
+.v-8b82e59a{--v:72.25}
 .v-8c3278dc{--v:54.36}
-.v-8c40c6ac{--l:45.31;--v:47.1;--w:3.68}
-.v-8d24b2a4{--l:12.58;--v:13.04;--w:0.94}
 .v-8db01eb4{--v:0.46}
 .v-924cc065{--v:91.42}
-.v-92a8d0c7{--v:26.24}
-.v-92b0a631{--v:27.29}
-.v-92c6ec0a{--v:36.91}
-.v-94a8f102{--l:89.32;--v:90.41;--w:2.22}
+.v-92ae3012{--v:34.93}
 .v-94fa0e1f{--v:90.19}
 .v-96eb325e{--x:40}
-.v-9787ed2a{--v:54.41}
 .v-997e7bb6{--x:60}
 .v-9992d8bd{--v:91.5}
 .v-9a6862fa{--v:96.99}
-.v-9bedd988{--v:32.57}
+.v-9ba1f942{--v:90.41}
 .v-9da15269{--v:76.2}
 .v-9e1aae86{--v:88.65}
-.v-9e9847c7{--v:23.26}
 .v-9f578621{--v:64.66}
 .v-9fd435b7{--v:95.19}
-.v-a0559ef3{--v:52.22}
 .v-a0dd05e0{--i:3;--v:66.91}
-.v-a0f65960{--v:26.69}
 .v-a1eb93cc{--i:10;--v:34.93}
 .v-a210fcbc{--v:81.73}
-.v-a27346da{--l:22.06;--v:22.83;--w:1.6}
+.v-a3867d1b{--v:36.85}
 .v-a5cc9998{--v:0.01}
 .v-a68b9363{--x:0}
 .v-a7176377{--v:8.57}
-.v-a7846ad2{--l:52.63;--v:54.38;--w:3.55}
-.v-a84ee790{--l:70.42;--v:72.06;--w:2.99}
-.v-a85e9a99{--l:96.2;--v:96.88;--w:1.28}
 .v-a9a8fddf{--v:75.56}
 .v-a9fccbfb{--v:94.59}
 .v-aa0fefd2{--v:6.77}
 .v-aa143001{--v:0.38}
+.v-ab05d92f{--v:97.14}
 .v-ab65e529{--v:37.65}
-.v-ad599f3a{--v:51.11}
-.v-adc3b5b6{--v:37.11}
-.v-add5f9db{--l:66.12;--v:70.52;--w:8.82}
 .v-ae70ce91{--v:87.14}
-.v-afc710f5{--v:54.51}
 .v-b07fa8ef{--i:5;--x:80.83;--y:80.93}
 .v-b1a5a728{--v:98.35}
-.v-b1dc1724{--l:90.94;--v:92.03;--w:2.14}
-.v-b233a824{--l:66.43;--v:68.12;--w:3.35}
 .v-b2d2855b{--v:0.75}
-.v-b2f1f51a{--l:31.47;--v:33.27;--w:3.79}
 .v-b3545919{--v:49.7}
-.v-b4920dce{--l:80.38;--v:81.69;--w:2.67}
+.v-b3d95fc5{--v:81.69}
 .v-b4a7fde2{--v:92.18}
-.v-b53238cf{--l:81.88;--v:83.12;--w:2.67}
-.v-b5b3bc15{--l:79.32;--v:80.75;--w:2.78}
 .v-b9d39a8e{--i:6;--x:63.38;--y:77.17}
+.v-b9f6059e{--v:64.82}
 .v-ba7d38a9{--v:54.44}
 .v-bcd6bd98{--v:97.45}
-.v-bd3fe691{--l:55.9;--v:57.6;--w:3.24}
 .v-bd574a83{--v:54.06}
+.v-bdd9a4a5{--v:63.32}
 .v-bea807f3{--v:41.2}
 .v-bebedf41{--v:39.17}
 .v-bed8f63e{--i:1;--x:96.92;--y:66.73}
 .v-bee886bb{--v:88.72}
 .v-bfb09bcf{--y:50}
 .v-c11108f7{--v:94.66}
-.v-c15347fa{--v:25.53}
 .v-c170a8b9{--v:25}
-.v-c294eb7f{--l:17.05;--v:17.81;--w:1.42}
 .v-c30b6c20{--v:0.08}
 .v-c30e8448{--v:18.05}
 .v-c4252a96{--v:90.9}
 .v-c4b42677{--i:4;--x:93.76;--y:72.94}
+.v-c4c89b62{--v:22.83}
+.v-c61933b1{--v:47.25}
+.v-c7533321{--v:84.41}
+.v-c7f78abd{--v:57.6}
 .v-c81c41c8{--v:0.68}
+.v-c825603d{--v:93.98}
 .v-c8afe7e3{--v:0}
 .v-c91c259d{--v:92.12}
 .v-cbad0606{--v:74.43}
 .v-cc44cb93{--i:10;--x:3.16;--y:82.19}
-.v-cd506e91{--v:19.95}
 .v-cd5667a0{--v:96.69}
-.v-ce2f624e{--v:22.71}
+.v-cd64baa3{--v:20.56}
 .v-ced0980e{--v:50.15}
-.v-cf94a77d{--l:17.57;--v:19.28;--w:3.72}
+.v-d085c101{--v:24.78}
 .v-d0d5d72d{--v:97.59}
 .v-d0e12776{--v:0.6}
 .v-d10b9b5c{--v:0.53}
@@ -966,37 +1002,26 @@ main:focus{outline:none}
 .v-d2097e1d{--v:65.04}
 .v-d350723a{--i:7;--x:66.24;--y:86.96}
 .v-d3d1dad2{--v:80.45}
-.v-d4c4119b{--l:15.44;--v:16.23;--w:1.53}
-.v-d6964415{--v:25.41}
+.v-d83876e2{--v:19.07}
 .v-d872b868{--v:0.23}
-.v-d94195fc{--l:26.69;--v:28.27;--w:3.44}
-.v-d98ae40f{--v:24.36}
-.v-da110b81{--l:36.02;--v:41.24;--w:10.82}
 .v-dae5a636{--v:83}
 .v-dba1ce7c{--v:93.16}
-.v-dc1ad03b{--l:0;--v:0;--w:0}
 .v-dc2932d5{--v:74.36}
-.v-dc6298f0{--l:80.22;--v:84.44;--w:7.78}
 .v-ddfa13be{--v:88.35}
 .v-df196b7c{--i:0;--v:90.25}
-.v-df93df6e{--v:17.37}
-.v-dfa61e84{--v:25.34}
-.v-e20edb21{--y:80.05}
-.v-e399bb00{--l:23.39;--v:25.23;--w:3.73}
-.v-e40c7e8a{--l:58.35;--v:63.32;--w:9.42}
-.v-e6dc013e{--l:70.91;--v:75.33;--w:8.61}
+.v-df523001{--i:11;--v:24.78}
 .v-e754ba59{--v:91.65}
-.v-e86a2d64{--v:25.79}
-.v-edf54bd7{--v:24.74}
-.v-ee32ac4b{--v:24.96}
-.v-ef24b7f4{--l:96.5;--v:97.14;--w:1.24}
 .v-f13884e2{--v:91.04}
+.v-f1e95edf{--v:58.63}
 .v-f56daebe{--v:98.57}
 .v-f5f066e4{--v:53.73}
 .v-f6d5ed18{--v:46.67}
+.v-f7066298{--v:43.31}
+.v-f78c050f{--v:44.33}
 .v-f826934f{--v:78.8}
-.v-f85ab71d{--l:65.38;--v:66.91;--w:3.11}
-.v-f8d36077{--l:4;--v:4.17;--w:0.32}
 .v-f974e3c7{--x:20}
 .v-f9b0e115{--v:73.98}
+.v-f9b10242{--v:72.06}
+.v-fb0d865c{--v:98.46}
+.v-fd5e38b9{--v:90.25}
 .v-ffa7472d{--v:86.84}
