@@ -1,0 +1,240 @@
+% kbstyle.sty -- design layer for the KuralBench paper (the address-fidelity template, v10, set in LuaLaTeX for Tamil), on top of the unmodified acl.sty.
+% Rule: every mode (preprint, review, final) stays 100% within the ACL formatting guide
+% (acl-org/acl-style-files formatting.md). Design freedom is used only where ACL leaves it:
+% figure and diagram design, table design, colour inside figures/tables, call-out boxes.
+% What ACL fixes and this file leaves alone: A4 two-column layout, Times (review/final; the preprint uses Libertine), title/heading/
+% abstract sizes, page numbers (preprint/review only, as acl.sty places them), author-year
+% citations, captions below figures AND tables in 10 pt roman ("Figure 1: ..."),
+% hyperlinks in dark blue #000099 (review/final), no underlines or boxes. Preprint links: orange.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{kbstyle}[2026/12/09 KuralBench paper design, ACL-compliant]
+
+\makeatletter
+\newif\ifaf@anon \ifacl@anonymize\af@anontrue\fi
+\newcommand{\IfAnon}[2]{\ifaf@anon#1\else#2\fi}
+\makeatother
+
+% ----------------------------------------------------------------- type (ACL: Times Roman)
+% LuaLaTeX: Tamil script needs OpenType shaping (HarfBuzz), which pdflatex cannot do. ACL accepts LuaLaTeX.
+\RequirePackage{fontspec}
+\makeatletter
+\newif\ifaf@preprint
+\ifacl@anonymize\else\ifacl@pagenumbers\af@preprinttrue\fi\fi
+\ifaf@preprint
+  \setmainfont{Libertinus Serif}                    % preprint: Libertinus, the maintained fork of Linux Libertine (the ACM typeface)
+  \setsansfont{Libertinus Sans}
+  \RequirePackage[libertine]{newtxmath}
+\else
+  \setmainfont{TeX Gyre Termes}                     % review and final: Times, as ACL requires
+  \RequirePackage{newtxmath}
+\fi
+% Tamil: every Tamil character switches to Noto Serif Tamil, shaped by HarfBuzz; Latin text is untouched.
+\RequirePackage[english]{babel}
+\babelprovide[import, onchar=ids fonts]{tamil}
+\babelfont[tamil]{rm}[Renderer=HarfBuzz,Scale=MatchLowercase]{Noto Serif Tamil}
+\babelfont[tamil]{tt}[Renderer=HarfBuzz,Scale=MatchLowercase]{Noto Serif Tamil}
+\makeatother
+% Preprint page: ACM-like proportions (no venue rule applies). 1.9 cm side margins and a wider
+% gutter give longer, calmer columns; the abstract runs the full column width. Review and final
+% keep acl.sty's 2.5 cm margins and indented abstract, which ACL's checks look for.
+\makeatletter
+\ifaf@preprint
+  \geometry{a4paper,top=2.2cm,bottom=2.4cm,left=1.9cm,right=1.9cm,heightrounded=true}
+  \setlength\columnsep{0.85cm}
+  \renewenvironment{abstract}%
+    {\begin{center}\large\textbf{\abstractname}\end{center}\vspace{-0.4\baselineskip}%
+     \noindent\ignorespaces}%
+    {\par\vspace{0.4\baselineskip}}
+\fi
+\newcommand{\IfPreprint}[2]{\ifaf@preprint#1\else#2\fi}% preprint-only layout choices
+\makeatother
+\setmonofont{Inconsolatazi4}[Scale=0.92]% code, JSON keys, model IDs
+\RequirePackage[protrusion=true]{microtype}
+\frenchspacing
+
+% ----------------------------------------------------------------- hyperlinks (ACL: #000099, not boxed)
+\RequirePackage{xcolor}
+% Review and final (the ACL submission modes) keep ACL's dark blue. The arXiv preprint is not
+% bound by ACL, so its links wear a burnt orange (Tailwind orange-700) that is distinct from the
+% Opus/Sonnet/Haiku shades and passes WCAG AA as text on white (5.2:1).
+\makeatletter
+\ifaf@preprint\definecolor{acllink}{HTML}{C2410C}\else\definecolor{acllink}{HTML}{000099}\fi
+\makeatother
+\hypersetup{colorlinks=true,linkcolor=acllink,citecolor=acllink,urlcolor=acllink,
+  pdflang={en-GB},pdfdisplaydoctitle=true}
+\RequirePackage{xurl}
+\RequirePackage{fontawesome5}
+
+% ----------------------------------------------------------------- figure palette
+% Model families wear their own brand colour, so a reader can tell family at a glance;
+% within a family, models differ by shade AND marker, and every series also differs by
+% marker/fill/dash (ACL: never rely on colour alone).
+%   Claude  #D97757  official: claude.ai favicon.svg spark fill; Anthropic brand guidelines
+%   Llama   #0082FB  Meta logo blue (third-party SVG; Meta publishes no hex) -- verify before print
+%   Qwen    #615CED  violet (third-party only; sources conflict)            -- verify before use
+%   Gemma   #446EFF  Gemma logo gradient mid-stop (third-party SVG)          -- verify before use
+% Neutrals are cool slate greys: serious, quiet, and neutral to every brand colour.
+\definecolor{ink}{HTML}{0F172A}       % figure text (slate 900)
+\definecolor{sub}{HTML}{475569}       % secondary text, tick labels
+\definecolor{axis}{HTML}{94A3B8}      % axes, faint marks (slate 400)
+\definecolor{gridc}{HTML}{E2E8F0}     % gridlines, separators (slate 200)
+\definecolor{band}{HTML}{F1F5F9}      % bands, box fills (slate 100)
+% Claude family: one hue, three depths (Opus darkest -> Haiku lightest)
+\definecolor{cClaude}{HTML}{D97757}
+\definecolor{cOpus}{HTML}{8C3315}
+\definecolor{cSonnet}{HTML}{D97757}
+\definecolor{cHaiku}{HTML}{F0A97A}
+\definecolor{cHaikuEdge}{HTML}{C2602F}
+\definecolor{cFable}{HTML}{5A220E}     % Fable 5.2: deeper than Opus (exploratory arm)
+% Other labs: COLOUR = LAB, everywhere in the paper (tables carry the same key via \msw).
+% Values come from the labs' logo files (third-party copies where no official hex exists):
+% verify before print. Several labs use blue; the row label always names the model, so no reading
+% depends on hue. Defined once here; scripts/paper_data.py (REG) assigns them to models.
+\definecolor{cAlibaba}{HTML}{615CED}   % Qwen violet
+\definecolor{cDeepSeek}{HTML}{4D6BFE}  % DeepSeek whale blue
+\definecolor{cGoogle}{HTML}{4285F4}    % Google blue (Gemini, Gemma)
+\definecolor{cMeituan}{HTML}{E0A100}   % Meituan yellow, darkened for contrast on white
+\definecolor{cMeta}{HTML}{0668E1}      % Meta blue
+\definecolor{cMiniMax}{HTML}{E5245B}   % MiniMax red-pink
+\definecolor{cOpenAI}{HTML}{0D8A6A}    % OpenAI (ChatGPT) green, darkened for contrast on white
+\definecolor{cTencent}{HTML}{0052D9}   % Tencent blue (Hunyuan)
+\definecolor{cXiaomi}{HTML}{FF6900}    % Xiaomi orange (MiMo)
+\definecolor{cZhipu}{HTML}{2D2D8F}     % Zhipu / Z.ai deep indigo (GLM)
+% model-level names used by the line styles below
+\colorlet{cLlama}{cMeta}
+\colorlet{cQwen}{cAlibaba}
+\colorlet{cGemma}{cGoogle}
+% roles
+\definecolor{focus}{HTML}{0F172A}     % emphasis inside a figure (ink, not a brand colour)
+\definecolor{focuslight}{HTML}{E2E8F0}
+\definecolor{base}{HTML}{94A3B8}
+% accent: one warm cue per diagram (the outcome that matters). Brighter and redder than the
+% Claude shades, so it never reads as a model.
+\definecolor{accent}{HTML}{DC5426}
+
+% ----------------------------------------------------------------- structure
+\RequirePackage{amsmath}
+\RequirePackage{graphicx}
+\RequirePackage{booktabs}
+\RequirePackage{colortbl}
+\RequirePackage{tabularx}
+\RequirePackage{ragged2e}
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+\RequirePackage{enumitem}
+\setlist{itemsep=1.5pt,topsep=3pt,parsep=0pt}
+\RequirePackage{needspace}
+
+% ----------------------------------------------------------------- captions (ACL: below, 10 pt roman, "Figure 1:")
+\RequirePackage{caption}
+\captionsetup{font=small,labelfont=normalfont,textfont=normalfont,labelsep=colon,
+  justification=justified,singlelinecheck=true,skip=6pt,position=below}
+\captionsetup[table]{position=below}
+
+% ----------------------------------------------------------------- placeholders (remove before submitting)
+\newcommand{\draft}[1]{{\color{axis}\itshape[#1]}}
+
+% ----------------------------------------------------------------- tables
+\newcommand{\na}{\textcolor{axis}{--}}
+% \sig: a paired difference that stays significant at 0.05 after Holm correction over its table
+\newcommand{\sig}{\textsuperscript{$\ast$}}
+\newcommand{\rng}[2]{\,{\scriptsize\textcolor{sub}{#1--#2}}}
+% \ci{lo}{hi}: a 95% interval in small grey type after an estimate
+\newcommand{\ci}[2]{\,{\scriptsize\textcolor{sub}{[#1, #2]}}}
+% \heat{0-100}{text}: white -> ink ramp; white text on dark cells
+\newcommand{\heat}[2]{%
+  \cellcolor{ink!\the\numexpr#1*80/100\relax!white}%
+  \ifnum#1>60 \color{white}\renewcommand{\rng}[2]{\,{\scriptsize\textcolor{white!75!ink}{##1--##2}}}\fi #2}
+
+% ----------------------------------------------------------------- plots (pgfplots, true size, Times)
+\newcommand{\figlabelfont}{\fontsize{8}{9.5}\selectfont}
+\newcommand{\figtickfont}{\fontsize{7.5}{9}\selectfont}
+\newcommand{\figtitlefont}{\fontsize{8.5}{10}\selectfont\bfseries}
+\RequirePackage{pgfplots}
+\RequirePackage{pgfplotstable}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{groupplots,colormaps,fillbetween}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+\pgfplotsset{
+  colormap={inkramp}{color(0)=(white) color(0.3)=(gridc) color(0.65)=(axis!80!ink) color(1)=(ink)},
+  af/.style={
+    font=\figlabelfont,
+    tick label style={font=\figtickfont,color=sub},
+    label style={font=\figlabelfont,color=ink},
+    title style={font=\figtitlefont,color=ink,yshift=-2pt},
+    axis lines*=left, axis line style={axis,line width=0.5pt},
+    tick style={draw=none}, major tick length=0pt,
+    grid style={gridc,line width=0.4pt},
+    legend style={draw=none,fill=none,font=\figlabelfont,text=ink,
+      /tikz/every even column/.append style={column sep=9pt}},
+    legend cell align=left,
+    every axis plot/.append style={line join=round,line cap=round},
+  },
+  % Claude: solid lines, filled markers that step down in weight with the model
+  % Claude: three clearly separated depths of the brand orange, and each also has its own
+  % line weight, dash and marker, so Opus and Sonnet stay apart even where they overlap.
+  mOpus/.style={cOpus,line width=1.9pt,mark=*,mark size=2.3pt,mark options={solid,fill=cOpus}},
+  mSonnet/.style={cSonnet,line width=1.5pt,dash pattern=on 5pt off 2pt,mark=square*,mark size=2.1pt,mark options={solid,fill=cSonnet,draw=white,line width=0.5pt}},
+  mHaiku/.style={cHaiku,line width=1.5pt,dash pattern=on 1.6pt off 1.6pt,mark=triangle*,mark size=2.8pt,mark options={solid,fill=cHaiku,draw=cHaikuEdge,line width=0.6pt}},
+  % open-weight families: dashed lines, open markers
+  mLlama/.style={cLlama,line width=1.5pt,dash pattern=on 3.5pt off 2pt,mark=diamond*,mark size=2.4pt,mark options={solid,fill=white,draw=cLlama,line width=0.8pt}},
+  mQwen/.style={cQwen,line width=1.5pt,dash pattern=on 1.2pt off 1.6pt,mark=pentagon*,mark size=2.2pt,mark options={solid,fill=white,draw=cQwen,line width=0.8pt}},
+  mGemma/.style={cGemma,line width=1.5pt,dash pattern=on 5pt off 1.5pt on 1pt off 1.5pt,mark=star,mark size=2.4pt,mark options={solid,draw=cGemma,line width=0.8pt}},
+  % Fable 5.2: deepest Claude shade, dash-dot, filled diamond
+  mFable/.style={cFable,line width=1.5pt,dash pattern=on 4pt off 1.5pt on 1pt off 1.5pt,mark=diamond*,mark size=2.6pt,mark options={solid,fill=cFable,draw=white,line width=0.4pt}},
+  % cutoffs figure: one style per remaining registry model; marker shapes differ within each column
+  mQwenFlash/.style={cAlibaba,line width=1.2pt,dash pattern=on 5pt off 1.5pt,mark=pentagon*,mark size=2.2pt,mark options={solid,fill=cAlibaba}},
+  mGemini/.style={cGoogle,line width=1.2pt,dash pattern=on 1.4pt off 1.4pt,mark=o,mark size=2.2pt,mark options={solid,fill=white,draw=cGoogle,line width=0.8pt}},
+  mMuse/.style={cMeta,line width=1.2pt,dash pattern=on 3.5pt off 2pt,mark=star,mark size=2.6pt,mark options={solid,fill=cMeta,draw=cMeta,line width=0.5pt}},
+  mLuna/.style={cOpenAI,line width=1.2pt,dash pattern=on 4pt off 1.5pt on 1pt off 1.5pt,mark=triangle*,mark size=2.6pt,mark options={solid,rotate=180,fill=cOpenAI,draw=cOpenAI}},
+  mDeepSeek/.style={cDeepSeek,line width=1.5pt,mark=*,mark size=2.2pt,mark options={solid,fill=cDeepSeek}},
+  mLongCat/.style={cMeituan,line width=1.2pt,dash pattern=on 5pt off 2pt,mark=square*,mark size=2.0pt,mark options={solid,fill=cMeituan,draw=white,line width=0.4pt}},
+  mMiniMax/.style={cMiniMax,line width=1.2pt,dash pattern=on 1.4pt off 1.4pt,mark=triangle*,mark size=2.6pt,mark options={solid,fill=cMiniMax}},
+  mHy/.style={cTencent,line width=1.2pt,dash pattern=on 3.5pt off 2pt,mark=diamond*,mark size=2.6pt,mark options={solid,fill=white,draw=cTencent,line width=0.8pt}},
+  mMiMo/.style={cXiaomi,line width=1.2pt,dash pattern=on 4pt off 1.5pt on 1pt off 1.5pt,mark=x,mark size=2.4pt,mark options={solid,draw=cXiaomi,line width=0.9pt}},
+  mGLM/.style={cZhipu,line width=1.2pt,dash pattern=on 1.2pt off 1.6pt,mark=pentagon,mark size=2.4pt,mark options={solid,fill=white,draw=cZhipu,line width=0.8pt}},
+  % cautious-prompt point: hollow ring in the model's colour (colour set where used)
+  mCaut/.style={only marks,mark=o,mark size=2.8pt,mark options={solid,fill=white,line width=1pt}},
+  mBase/.style={only marks,mark=*,mark size=2.2pt,mark options={fill=white,draw=base,line width=1pt}},
+  mFocus/.style={only marks,mark=*,mark size=2.5pt,mark options={fill=focus,draw=focus}},
+}
+
+% ----------------------------------------------------------------- diagrams (TikZ)
+\tikzset{
+  af stage/.style={draw=gridc,fill=white,rounded corners=3pt,line width=0.6pt,
+    minimum height=9mm,text width=#1,align=center,font=\figlabelfont,text=ink,inner sep=3pt},
+  af stage/.default=18mm,
+  af data/.style={af stage=#1,fill=band,draw=band},
+  af data/.default=18mm,
+  af key/.style={af stage=#1,draw=ink,line width=0.8pt},
+  af key/.default=18mm,
+  af flow/.style={-{Stealth[length=4pt,width=4pt]},draw=axis,line width=0.7pt},
+  af hot/.style={-{Stealth[length=4.5pt,width=4.5pt]},draw=accent,line width=0.9pt},
+  af lane/.style={fill=band!55,rounded corners=5pt,inner sep=5pt},
+  af tag/.style={font=\figtickfont\scshape,text=sub},
+}
+
+% ----------------------------------------------------------------- call-outs
+\RequirePackage[most]{tcolorbox}
+% Rounded like the figure boxes (3pt); the ink bar is an inset pill, so no square corner shows.
+\newtcolorbox{keybox}[1][]{enhanced,colback=band,colframe=band,boxrule=0pt,frame hidden,
+  arc=4pt,outer arc=4pt,left=10pt,right=8pt,top=6pt,bottom=6pt,fontupper=\small,
+  overlay={\fill[ink,rounded corners=1pt] ([xshift=4pt,yshift=5pt]frame.south west)
+    rectangle ([xshift=6pt,yshift=-5pt]frame.north west);},
+  title={#1},fonttitle=\small\bfseries,coltitle=ink,attach title to upper={\par\smallskip},
+  before skip=8pt,after skip=8pt}
+\newtcolorbox{codebox}{enhanced,colback=band,colframe=band,boxrule=0pt,frame hidden,arc=4pt,
+  left=6pt,right=6pt,top=4pt,bottom=4pt,fontupper=\small\ttfamily,before skip=5pt,after skip=7pt}
+
+% ----------------------------------------------------------------- model key (tables and figures)
+% \msw{fill}{edge}: the model's colour key, as in the figures. \grouphead{ncols}{name}{note}: a group row
+% in a table. \figgroup{y}{name}: a group header row inside a dot plot (generated rows files).
+\newcommand{\msw}[2]{\tikz[baseline=-0.6ex]\draw[fill=#1,draw=#2,line width=0.5pt] (0,0) circle (2.1pt);}
+% Group header row in tables: \grouphead{ncols}{Group name}{how it was run, or empty}.
+% Plain \newcommand (no optional argument) so it expands straight to \multicolumn.
+\newcommand{\grouphead}[3]{\multicolumn{#1}{@{}l}{\footnotesize{\scshape\color{sub}#2}%
+  \if\relax\detokenize{#3}\relax\else\enspace{\color{sub}\itshape#3}\fi}}
+\newcommand{\figgroup}[2]{\node[af tag, anchor=west, inner sep=0pt] at (axis cs:\pgfkeysvalueof{/pgfplots/xmin},#1) {#2};}
+
+\newtcolorbox{promptbox}{enhanced,breakable,colback=band,colframe=band,boxrule=0pt,frame hidden,arc=4pt,
+  left=6pt,right=6pt,top=4pt,bottom=4pt,fontupper=\footnotesize\RaggedRight,before skip=3pt,after skip=7pt}
+\endinput
