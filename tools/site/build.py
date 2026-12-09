@@ -511,6 +511,7 @@ FAQ_ICON = ["library-big", "database", "scale", "languages", "lock-open", "troph
 GOOD_ICON = "lightbulb"
 RUN_ICON = ["list-checks", "repeat-1", "sliders-horizontal", "code", "scan-text", "lock"]
 RUN_ROUTE = {"Anthropic batch API": "Anthropic Message Batches API", "Ollama, local": "Ran locally on MacBook Pro"}
+RUN_COST = {"OpenCode Go": "Subscription", "Ollama, local": "$0"}  # runs whose record carries no per-token cost
 assert len(RUN_ICON) == len(W.RUNS["points"])
 
 
@@ -960,11 +961,19 @@ class Site:
     def runs(self):
         d = self.d
         heads = [("Model", ""), ("Where it ran", ""), ("Thinking", ""), ("Date (UTC)", ""), ("Took", ""),
-                 ("Refused", "n"), ("No answer", "n"), ("Cut off", "n"), ("", "")]
+                 ("Refused", "n"), ("No answer", "n"), ("Cut off", "n"), ("Tokens in / out", "n"), ("Cost", "n"), ("", "")]
         thead = "".join(f'<th scope="col"{f' class="{c}"' if c else ""}>{h}</th>' for h, c in heads)
 
         def num(v):
             return fmt(v) if v else '<span class="nil">0</span>'
+
+        def mtok(v):
+            return f"{v / 1e6:.1f}M"
+
+        def cost(r):
+            if r.get("cost_usd") is not None:
+                return f"${r['cost_usd']:.2f}"
+            return f'<span class="nil">{esc(RUN_COST.get(r["route"], "Not recorded"))}</span>'
         rows = []
         for m in d.models:
             r = m["run"]
@@ -974,14 +983,16 @@ class Site:
                         f'<td>{esc(RUN_ROUTE.get(r["route"], r["route"]))}</td><td>{esc(run_thinking(r["settings"]))}</td>'
                         f'<td>{a.day} {a:%b %Y}</td><td>{run_took(a, b)}</td><td class="n">{num(r.get("refusals"))}</td>'
                         f'<td class="n">{num((r.get("errors") or 0) + (r.get("empty") or 0))}</td><td class="n">{num(r.get("truncated"))}</td>'
+                        f'<td class="n">{mtok(r["input_tokens"])} / {mtok(r["output_tokens"])}</td><td class="n">{cost(r)}</td>'
                         f'<td class="f"><a href="{GITHUB}/tree/main/results/models/{esc(m["id"])}">Files{icon("arrow-up-right")}</a></td></tr>')
         pts = [p.format(n=fmt(d.total)) for p in W.RUNS["points"]]
         readme = f'<a href="{GITHUB}/blob/main/results/models/README.md">the results notes</a>'
+        total = sum(m["run"]["cost_usd"] for m in d.models if m["run"].get("cost_usd") is not None)
         return f"""<section class="card rv" id="runs" aria-labelledby="h-runs">
 {two(W.RUNS["lead"], W.RUNS["grey"], "h-runs", cls="sm")}
 {icon_list(pts, RUN_ICON).replace('<ul class="cav">', '<ul class="cav c2">', 1)}
 <div class="hm-s rt-s"><table class="rt"><caption class="hm-sr">Each run, in leaderboard order</caption><thead><tr>{thead}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>
-<p class="note">{W.RUNS["note"].format(readme=readme)}</p>
+<p class="note">{W.RUNS["note"].format(readme=readme)} {W.RUNS["cost"].format(total=f"${total:.2f}")}</p>
 </section>"""
 
     # ---- a model's maker mark (one symbol per maker, drawn from the page's sprite) and its hue

@@ -639,7 +639,7 @@ main:focus{outline:none}
 .cav.c2{display:grid;grid-template-columns:1fr 1fr;column-gap:40px}
 .cav code{white-space:nowrap}
 .rt-s{margin-top:32px}
-.rt{width:100%;min-width:920px;border-collapse:collapse;font-size:14px;line-height:20px;font-variant-numeric:tabular-nums}
+.rt{width:100%;min-width:1100px;border-collapse:collapse;font-size:14px;line-height:20px;font-variant-numeric:tabular-nums}
 .rt th,.rt td{padding:12px 20px 12px 0;border-top:1px solid var(--edge-soft);text-align:left;vertical-align:middle;white-space:nowrap;color:var(--ink2)}
 .rt thead th{padding-block:0 10px;border-top:0;font-size:12px;font-weight:400;color:var(--ghost)}
 .rt .rn{position:sticky;left:0;z-index:1;background:var(--card);font-weight:450;color:var(--ink)}
