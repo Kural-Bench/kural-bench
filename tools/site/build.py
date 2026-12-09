@@ -829,6 +829,7 @@ class Site:
         return f"""<section class="card rv" id="source" aria-labelledby="h-source">
 <div class="split">
 <div>
+<img class="srcm" src="/assets/thirukkural-mark.svg" alt="The Thirukkural Tamil Dataset mark: a palm-leaf book titled திருக்குறள்" width="160" height="98">
 {two(esc(W.DATASET["lead"]), esc(W.DATASET["q"]), "h-source", cls="sm")}
 </div>
 <div>
@@ -1841,6 +1842,7 @@ class Site:
         self.add("_headers", self.headers())
         self.add("favicon.svg", self.favicon_svg())
         self.add("social-preview.png", (ROOT / ".github" / "social-preview.png").read_bytes())
+        self.add("assets/thirukkural-mark.svg", (HERE / "thirukkural-mark.svg").read_bytes())
         self.add("assets/huggingface-logo.svg", (HERE / "huggingface-logo.svg").read_bytes())
         self.add("assets/ashwin-gopalsamy.jpg", (HERE / "ashwin-gopalsamy.jpg").read_bytes())
         self.add("croissant.json", (ROOT / "release" / "croissant.json").read_bytes())
