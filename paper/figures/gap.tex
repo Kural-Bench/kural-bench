@@ -1,0 +1,31 @@
+% Dumbbell: per model, the Metre track (open marker) and the Meaning track (filled marker), headline tasks only.
+% Rows, order, groups and lab colours come from generated/fig_gap_rows.tex (the registry in tools/paper_data.py).
+\newcommand{\gaprow}[3]{% #1 = row y, #2 = fill colour, #3 = edge colour
+  \addplot[draw=none, forget plot, error bars/.cd, x dir=minus, x explicit,
+    error bar style={#3!25!white, line width=3.0pt}, error mark=none]
+    table[x=meaning, y=y, x error minus expr=\thisrow{meaning}-\thisrow{metre}, restrict expr to domain={\thisrow{y}}{#1:#1}]{\gapdat};
+  \addplot[forget plot, only marks, mark=*, mark size=2.0pt, mark options={fill=white, draw=#3, line width=0.9pt}]
+    table[x=metre, y=y, restrict expr to domain={\thisrow{y}}{#1:#1}]{\gapdat};
+  \addplot[forget plot, only marks, mark=*, mark size=2.3pt, mark options={fill=#3, draw=#3, line width=0.5pt}]
+    table[x=meaning, y=y, restrict expr to domain={\thisrow{y}}{#1:#1}]{\gapdat};
+}
+\input{generated/fig_gap_rows.tex}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\pgfplotstableread{generated/fig_gap.dat}\gapdat
+\begin{axis}[af, width=\linewidth-3.45cm, height=\gaprows*0.34cm, scale only axis,
+  xmin=0, xmax=1, ymin=-0.6, ymax=\gaprows-0.3, xtick={0,0.25,0.5,0.75,1}, xmajorgrids,
+  xticklabel style={/pgf/number format/fixed, /pgf/number format/precision=2},
+  ytick/.expand once=\gapticks, yticklabels/.expand once=\gaplabels,
+  yticklabel style={font=\figtickfont,color=ink},
+  axis x line*=bottom, y axis line style={draw=none}, clip=false,
+  xlabel={Track score, headline tasks}]
+\gapdraw\gaprow
+\gapgroups
+\node[af tag, anchor=south east, inner sep=0pt] at (axis cs:1,\gaprows-0.1) {$\circ$ metre \enspace $\bullet$ meaning};
+\end{axis}
+\end{tikzpicture}
+\caption{Every model knows what a kural means better than how it scans. Each row is one model on the \nItems{} dev items: open circle, the Metre track; filled circle, the Meaning track; the bar between them is the gap. Groups and colours as in Table~\ref{tab:models}; colour marks the lab. \nPending{} runs still in progress (\pendingNames) are not shown.}
+\label{fig:gap}
+\end{figure}
