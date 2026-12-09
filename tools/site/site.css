@@ -695,9 +695,7 @@ main:focus{outline:none}
 }
 
 /* ---- the dataset it is built on: a link in the hero, then its own card ---- */
-.cap.src{margin-top:24px;padding-left:10px;gap:10px}
-.cap.src img{width:34px;height:auto;flex:none}
-.srcm{display:block;width:160px;height:auto;margin-bottom:32px}
+.cap.src{margin-top:24px}
 .srcl{margin-top:24px}
 .prf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:32px;margin-top:48px}
 .prf>div{display:flex;flex-direction:column;gap:4px;padding-block:20px;border-top:1px solid var(--edge-soft)}
