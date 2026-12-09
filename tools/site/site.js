@@ -237,6 +237,25 @@
     });
   }
 
+  /* ---- the runs table: sort by rank, cost, tokens or time; rows move to their new places (FLIP) */
+  const rtw = $('.rtw');
+  if (rtw) {
+    const seg = $('#rsort', rtw), body = $('tbody', rtw), KEYS = ['rank', 'cost', 'tok', 'time'];
+    const SOFT = getComputedStyle(root).getPropertyValue('--spring-soft').trim() || 'ease-out';
+    let k = 0;
+    seg.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b || +b.dataset.i === k) return;
+      k = +b.dataset.i; segTo(seg, k); $$('button', seg).forEach((x) => x.setAttribute('aria-pressed', x === b));
+      rtw.dataset.k = KEYS[k]; S.select(k);
+      const rows = $$('tr', body), before = new Map(rows.map((r) => [r, r.getBoundingClientRect().top]));
+      rows.sort((a, c) => (k ? c.dataset[KEYS[k]] - a.dataset[KEYS[k]] : a.dataset.rank - c.dataset.rank)).forEach((r) => body.appendChild(r));
+      if (!RM) rows.forEach((r) => {
+        const dy = before.get(r) - r.getBoundingClientRect().top;
+        if (dy) r.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'none' }], { duration: 280, easing: SOFT });
+      });
+    });
+  }
+
   /* ---- follow a model: hover or focus it in any chart and it lights in all of them; a tap pins it until tapped again or Escape */
   const flws = $$('.flw');
   if (flws.length) {

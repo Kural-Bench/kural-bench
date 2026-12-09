@@ -110,6 +110,10 @@ code{font:inherit;font-weight:500;font-variant-ligatures:none;font-feature-setti
 .note.end{margin-top:auto;padding-top:32px}
 .note a,.lede a,.prose a,.ans a,.cav a,.faq dd a{color:var(--ink);box-shadow:inset 0 -1px 0 var(--edge-strong);transition:box-shadow var(--dur-tint)}
 @media (hover:hover){.note a:hover,.lede a:hover,.prose a:hover,.ans a:hover,.cav a:hover,.faq dd a:hover{box-shadow:inset 0 -1px 0 var(--ink)}}
+.prose a.by{box-shadow:none;white-space:nowrap;font-weight:500}
+.by .dp{display:inline-block;width:24px;height:24px;margin-right:6px;border-radius:50%;vertical-align:-7px;object-fit:cover;box-shadow:0 0 0 1px var(--edge-soft)}
+.by span{box-shadow:inset 0 -1px 0 var(--edge-strong);transition:box-shadow var(--dur-tint)}
+@media (hover:hover){.by:hover span{box-shadow:inset 0 -1px 0 var(--ink)}}
 .prose{margin-top:24px;display:flex;flex-direction:column;gap:12px;font-size:15px;line-height:1.6;color:var(--ink2);max-width:68ch}
 .num{font-variant-numeric:tabular-nums}
 
@@ -630,17 +634,39 @@ main:focus{outline:none}
 .card>.cav{margin-top:24px}
 .cav.c2{display:grid;grid-template-columns:1fr 1fr;column-gap:40px}
 .cav code{white-space:nowrap}
-.rt-s{margin-top:32px}
-.rt{width:100%;min-width:1100px;border-collapse:collapse;font-size:14px;line-height:20px;font-variant-numeric:tabular-nums}
-.rt th,.rt td{padding:12px 20px 12px 0;border-top:1px solid var(--edge-soft);text-align:left;vertical-align:middle;white-space:nowrap;color:var(--ink2)}
-.rt thead th{padding-block:0 10px;border-top:0;font-size:12px;font-weight:400;color:var(--ghost)}
-.rt .rn{position:sticky;left:0;z-index:1;background:var(--card);font-weight:450;color:var(--ink)}
+.rsf{margin-top:32px}
+.rtw .wbar{margin-bottom:0}
+.rt-s{margin-top:0}
+.rt{width:100%;min-width:1240px;border-collapse:collapse;font-size:14px;line-height:20px;font-variant-numeric:tabular-nums}
+.rt th,.rt td{padding:12px 16px 12px 0;border-top:1px solid var(--edge-soft);text-align:left;vertical-align:middle;white-space:nowrap;color:var(--ink2);transition:background var(--dur-tint),color var(--dur-tint)}
+.rt thead th{padding-block:14px 10px;border-top:0;font-size:12px;font-weight:400;color:var(--ghost)}
+.rt tbody tr:first-child>*{border-top-color:transparent}
+.rt .rn{position:sticky;left:0;z-index:1;padding-left:4px;background:var(--canvas);font-weight:450;color:var(--ink)}
 .rt .n{text-align:right}
 .rt .nil{color:var(--faint)}
 .rt .f{padding-right:0;text-align:right}
-.rt .f a{display:inline-flex;align-items:center;gap:4px;color:var(--ink)}
-.rt .f .lucide{width:14px;height:14px;color:var(--ghost)}
-@media (hover:hover){.rt .f a:hover .lucide{color:var(--ink)}}
+.rt tr.fm{cursor:pointer;transition:opacity var(--dur-shift) var(--ease-snap)}
+.rt tbody tr:hover>*,.rt tr.hi>*{background:color-mix(in oklab,var(--c) 8%,var(--canvas))}
+.flw.on .rt tr[data-m]:not(.hi){opacity:.42}
+.rt .wh{display:inline-flex;align-items:center;gap:8px}
+.rt .wh .lucide{width:16px;height:16px;color:var(--ghost)}
+.rt .bv{display:inline-flex;align-items:center;gap:12px}
+.rt .bt{display:flex;gap:2px;width:64px;height:6px;flex:none}
+.rt .bt.tk{width:80px}
+.rt .bn{display:inline-block;text-align:right}
+.rt .c-time .bn{min-width:80px}.rt .c-tok .bn{min-width:92px}.rt .c-cost .bn{min-width:52px}
+.rt .bf{display:block;height:100%;width:calc(var(--w) * 1%);min-width:2px;border-radius:0 3px 3px 0;background:var(--c);transform-origin:0 50%;transition:scale 1000ms var(--spring-soft);transition-delay:calc(var(--i,0) * 45ms)}
+.rt .bf.in{border-radius:0;background:color-mix(in oklab,var(--c) 40%,var(--canvas))}
+.rt .bf.z{display:none}
+.js .rv.wait .rt .bf{scale:0 1}
+.js .rv.wait.in .rt .bf{scale:1 1}
+.rt .sw{display:inline-block;width:8px;height:8px;margin:0 4px 0 10px;border-radius:2px;background:var(--ghost)}
+.rt .sw.in{background:color-mix(in oklab,var(--ghost) 40%,var(--canvas))}
+.rtw[data-k=time] .c-time,.rtw[data-k=tok] .c-tok,.rtw[data-k=cost] .c-cost{color:var(--ink);font-weight:550}
+.rtw[data-k=time] thead .c-time,.rtw[data-k=tok] thead .c-tok,.rtw[data-k=cost] thead .c-cost{font-weight:500}
+.rt .gh{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;color:var(--ghost);transition:background var(--dur-tint),color var(--dur-tint)}
+.rt .gh .glyph{width:16px;height:16px}
+@media (hover:hover){.rt .gh:hover{background:var(--wash);color:var(--ink)}}
 .gk{font-size:15px;font-weight:500;color:var(--ink);margin-bottom:8px}
 .cbox.inl{flex:none}
 .fnd.one{grid-template-columns:minmax(0,1fr);max-width:760px}

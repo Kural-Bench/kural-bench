@@ -476,6 +476,12 @@ def brand(name):
     return f'<svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{BRANDS[name]}</svg>'
 
 
+def byline(name):
+    """The maintainer's name with a small round photo, linked to his site. Every mention of the name links there."""
+    return (f'<a class="by" href="{MAINTAINER_URL}"><img class="dp" src="/assets/ashwin-gopalsamy.jpg" alt="" width="24" height="24">'
+            f'<span>{esc(name)}</span></a>')
+
+
 def hf_logo():
     """The Hugging Face logo in its own colours, served once as a file rather than inlined on every link."""
     return '<img class="glyph hf" src="/assets/huggingface-logo.svg" alt="" width="16" height="16">'
@@ -518,7 +524,7 @@ READ_ICON = ["sigma", "dices", "circle-slash", "tag"]
 FAQ_ICON = ["library-big", "database", "scale", "languages", "lock-open", "trophy"]
 GOOD_ICON = "lightbulb"
 RUN_ICON = ["list-checks", "repeat-1", "sliders-horizontal", "code", "scan-text", "lock"]
-RUN_ROUTE = {"Anthropic batch API": "Anthropic Message Batches API", "Ollama, local": "Ran locally on MacBook Pro"}
+RUN_ROUTE = {"Ollama, local": "Ran locally on MacBook Pro"}
 RUN_COST = {"Ollama, local": "$0"}  # runs with no API price: they ran on the maintainer's own machine
 assert len(RUN_ICON) == len(W.RUNS["points"])
 
@@ -527,7 +533,7 @@ def run_thinking(settings):
     """A run record's settings, said plainly: only how much the model was let think."""
     s = settings.lower()
     if "cannot be turned off" in s:
-        return "Low; cannot be turned off"
+        return "Low, always on"
     return "Off" if re.search(r"thinking (off|disabled)|reasoning_effort none", s) else "Model default"
 
 
@@ -815,7 +821,7 @@ class Site:
 
     def sec_source(self):
         d = self.d
-        body = "".join(f"<p>{esc(t.format(author=d.cff['author_name']))}</p>" for t in W.DATASET["body"])
+        body = "".join(f"<p>{esc(t).format(author=byline(d.cff['author_name']))}</p>" for t in W.DATASET["body"])
         stats = "".join(f'<div><b class="stat">{n}</b><span>{esc(t)}</span></div>' for n, t in W.DATASET["stats"])
         links = [(DATASET_REPO, brand("GitHub"), "GitHub"), (DATASET_HF, hf_logo(), "Hugging Face"),
                  (DATASET_SITE, icon("book-open"), "Website")]
@@ -965,12 +971,21 @@ class Site:
 </div>
 <script type="application/json" id="lbdata">{dumps_json(js)}</script>"""
 
-    # ---- how each model was run: the method, then one row per run from its run record
+    # ---- how each model was run: four figures, the method, then every run with its time, tokens and cost drawn to scale
     def runs(self):
         d = self.d
-        heads = [("Model", ""), ("Where it ran", ""), ("Thinking", ""), ("Date (UTC)", ""), ("Took", ""),
-                 ("Refused", "n"), ("No answer", "n"), ("Cut off", "n"), ("Tokens in / out", "n"), ("Cost", "n"), ("", "")]
-        thead = "".join(f'<th scope="col"{f' class="{c}"' if c else ""}>{h}</th>' for h, c in heads)
+        rows, n = [], len(d.models)
+        spans = []
+        for m in d.models:
+            r = m["run"]
+            assert r.get("items") == d.total, (m["id"], r.get("items"), d.total)
+            a, b = (datetime.fromisoformat(r[k].replace("Z", "+00:00")) for k in ("submitted", "ended"))
+            spans.append((a, b, round((b - a).total_seconds() / 60)))
+        tmax = max(t for _, _, t in spans)
+        kmax = max(m["run"]["input_tokens"] + m["run"]["output_tokens"] for m in d.models)
+        cmax = max(m["cost"] or 0 for m in d.models) or 1
+        total = sum(m["cost"] for m in d.models if m["cost"] is not None)
+        toks = sum(m["run"]["input_tokens"] + m["run"]["output_tokens"] for m in d.models)
 
         def num(v):
             return fmt(v) if v else '<span class="nil">0</span>'
@@ -978,29 +993,52 @@ class Site:
         def mtok(v):
             return f"{v / 1e6:.1f}M"
 
+        def fill(w, cls=""):
+            return f'<i class="bf{" " + cls if cls else ""}{" z" if w <= 0 else ""} {self.v(w=round(w, 2))}"></i>'
+
         def cost(m):
             if m["cost"] is not None:
                 return f"${m['cost']:.2f}"
             return f'<span class="nil">{esc(RUN_COST.get(m["run"]["route"], "Not recorded"))}</span>'
-        rows = []
-        for m in d.models:
+
+        for i, (m, (a, b, mins)) in enumerate(zip(d.models, spans)):
             r = m["run"]
-            assert r.get("items") == d.total, (m["id"], r.get("items"), d.total)
-            a, b = (datetime.fromisoformat(r[k].replace("Z", "+00:00")) for k in ("submitted", "ended"))
-            rows.append(f'<tr class="{self.hue(m)}"><th scope="row" class="rn"><span class="nh">{self.mark(m)}<span>{esc(m["model"])}</span></span></th>'
-                        f'<td>{esc(RUN_ROUTE.get(r["route"], r["route"]))}</td><td>{esc(run_thinking(r["settings"]))}</td>'
-                        f'<td>{a.day} {a:%b %Y}</td><td>{run_took(a, b)}</td><td class="n">{num(r.get("refusals"))}</td>'
-                        f'<td class="n">{num((r.get("errors") or 0) + (r.get("empty") or 0))}</td><td class="n">{num(r.get("truncated"))}</td>'
-                        f'<td class="n">{mtok(r["input_tokens"])} / {mtok(r["output_tokens"])}</td><td class="n">{cost(m)}</td>'
-                        f'<td class="f"><a href="{GITHUB}/tree/main/results/models/{esc(m["id"])}">Files{icon("arrow-up-right")}</a></td></tr>')
+            tin, tout = r["input_tokens"], r["output_tokens"]
+            route = RUN_ROUTE.get(r["route"], r["route"])
+            where = f'<span class="wh">{icon("laptop" if r["route"] in RUN_COST else "cloud")}{esc(route)}</span>'
+            when = f"{a.day} {a:%b %Y}, {a:%H:%M} to {b.day} {b:%b}, {b:%H:%M} UTC"
+            rows.append(
+                f'<tr class="fm {self.hue(m)} {self.v(i=i)}" data-m="{esc(m["id"])}" data-rank="{i}" data-cost="{m["cost"] or 0}" '
+                f'data-tok="{tin + tout}" data-time="{mins}">'
+                f'<th scope="row" class="rn"><span class="nh">{self.mark(m)}<span>{esc(m["model"])}</span></span></th>'
+                f'<td>{where}</td><td>{esc(run_thinking(r["settings"]))}</td><td title="{esc(when)}">{a.day} {a:%b}</td>'
+                f'<td class="n c-time"><span class="bv"><span class="bt">{fill(mins / tmax * 100)}</span><span class="bn">{run_took(a, b)}</span></span></td>'
+                f'<td class="n">{num(r.get("refusals"))}</td><td class="n">{num((r.get("errors") or 0) + (r.get("empty") or 0))}</td>'
+                f'<td class="n">{num(r.get("truncated"))}</td>'
+                f'<td class="n c-tok"><span class="bv"><span class="bt tk">{fill(tin / kmax * 100, "in")}{fill(tout / kmax * 100)}</span>'
+                f'<span class="bn">{mtok(tin)} / {mtok(tout)}</span></span></td>'
+                f'<td class="n c-cost"><span class="bv"><span class="bt">{fill((m["cost"] or 0) / cmax * 100)}</span><span class="bn">{cost(m)}</span></span></td>'
+                f'<td class="f"><a class="gh" href="{GITHUB}/tree/main/results/models/{esc(m["id"])}" '
+                f'aria-label="{esc(m["model"])}: answers and every reply, on GitHub" title="Answers and every reply, on GitHub">{brand("GitHub")}</a></td></tr>')
+        heads = [("Model", ""), ("Where it ran", ""), ("Thinking", ""), ("Date (UTC)", ""), ("Took", "n c-time"),
+                 ("Refused", "n"), ("No answer", "n"), ("Cut off", "n"),
+                 ('Tokens<i class="sw in"></i>in<i class="sw"></i>out', "n c-tok"), ("Cost", "n c-cost"),
+                 ('<span class="hm-sr">Files</span>', "")]
+        thead = "".join(f'<th scope="col"{f' class="{c}"' if c else ""}>{h}</th>' for h, c in heads)
+        sort = self.seg([("Rank", None), ("Cost", None), ("Tokens", None), ("Time", None)], id="rsort", cls="cats wash", label="Sort by", current=0)
+        stats = [(f"${total:.2f}", W.RUNS["stats"][0].format(n=n)), (fmt(d.total * n), W.RUNS["stats"][1].format(q=fmt(d.total))),
+                 (f"{toks / 1e6:.1f}M", W.RUNS["stats"][2]), (f"{round(sum(t for _, _, t in spans) / 60)} h", W.RUNS["stats"][3])]
         pts = [p.format(n=fmt(d.total)) for p in W.RUNS["points"]]
         readme = f'<a href="{GITHUB}/blob/main/results/models/README.md">the results notes</a>'
-        total = sum(m["cost"] for m in d.models if m["cost"] is not None)
         return f"""<section class="card rv" id="runs" aria-labelledby="h-runs">
 {two(W.RUNS["lead"], W.RUNS["grey"], "h-runs", cls="sm")}
+<div class="prf rsf">{"".join(f'<div><b class="stat">{v}</b><span>{esc(t)}</span></div>' for v, t in stats)}</div>
 {icon_list(pts, RUN_ICON).replace('<ul class="cav">', '<ul class="cav c2">', 1)}
+<div class="win rtw flw" data-k="rank">
+<div class="wbar"><span class="wt">{W.RUNS["win"]}, v{esc(d.version)}</span><span class="sp"></span>{sort}</div>
 <div class="hm-s rt-s"><table class="rt"><caption class="hm-sr">Each run, in leaderboard order</caption><thead><tr>{thead}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>
-<p class="note">{W.RUNS["note"].format(readme=readme)} {W.RUNS["cost"].format(total=f"${total:.2f}", n=len(d.models))}</p>
+</div>
+<p class="note">{W.RUNS["note"].format(readme=readme)} {W.RUNS["cost"].format(total=f"${total:.2f}", n=n)}</p>
 </section>"""
 
     # ---- a model's maker mark (one symbol per maker, drawn from the page's sprite) and its hue
@@ -1599,7 +1637,7 @@ class Site:
         d = self.d
         L = ["# KuralBench\n", W.HERO["q"] + "\n", d.hero_lede + "\n", f"Version {d.version} · {d.licence} · {d.site}/\n"]
         L.append(f"## {W.DATASET['lead'][:-1]}\n\n{W.DATASET['q']}\n")
-        L += [t.format(author=d.cff["author_name"]) + "\n" for t in W.DATASET["body"]]
+        L += [t.format(author=f"[{d.cff['author_name']}]({MAINTAINER_URL})") + "\n" for t in W.DATASET["body"]]
         L += [f"- **{n}** {t}" for n, t in W.DATASET["stats"]]
         L.append(f"\nGitHub: {DATASET_REPO} · Hugging Face: {DATASET_HF} · Website: {DATASET_SITE}\n")
         L.append("## Results\n")
@@ -1806,6 +1844,7 @@ class Site:
         self.add("social-preview.png", (ROOT / ".github" / "social-preview.png").read_bytes())
         self.add("assets/thirukkural-mark.svg", (HERE / "thirukkural-mark.svg").read_bytes())
         self.add("assets/huggingface-logo.svg", (HERE / "huggingface-logo.svg").read_bytes())
+        self.add("assets/ashwin-gopalsamy.jpg", (HERE / "ashwin-gopalsamy.jpg").read_bytes())
         self.add("croissant.json", (ROOT / "release" / "croissant.json").read_bytes())
         self.add("CITATION.cff", (ROOT / "CITATION.cff").read_bytes())
         return self.files
