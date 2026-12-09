@@ -15,6 +15,7 @@ PNG icons and favicon.ico (tools/site/icons.py). Icons on the pages are Lucide, 
 import argparse
 import base64
 import difflib
+import gzip
 import hashlib
 import html
 import json
@@ -406,6 +407,13 @@ class Data:
             ht = rep["headline_tracks"]
             ci = rep.get("ci95", {})
             run = d.get("run", {})
+            cost = run.get("cost_usd")
+            rf = p.parent / p.stem / "responses.jsonl.gz"
+            if cost is None and rf.exists():  # OpenCode prices every reply at the maker's own API list price
+                with gzip.open(rf, "rt", encoding="utf8") as f:
+                    lc = [((json.loads(line).get("usage") or {}).get("opencode") or {}).get("list_cost") for line in f if line.strip()]
+                lc = [x for x in lc if x is not None]
+                cost = round(sum(lc), 2) if lc else None
             self.models.append({"id": p.stem, "model": d["model"], "version": d.get("version", ""),
                                 "split": d.get("split", rep.get("split", "")), "headline": rep["headline"],
                                 "ci": ci.get("headline"), "tracks": {k: ht[k] for k in kuralbench.HEADLINE_TRACKS},
@@ -416,7 +424,7 @@ class Data:
                                 "short": re.sub(r"^Claude | Flash$", "", d["model"]),
                                 "tasks": {t: v["score"] for t, v in rep["tasks"].items()},
                                 "taski": {t: v for t, v in (ci.get("tasks") or {}).items() if v},
-                                "refusals": run.get("refusals") or 0, "run": run})
+                                "refusals": run.get("refusals") or 0, "run": run, "cost": cost})
         self.models.sort(key=lambda m: -m["headline"])
 
     def _results_form(self):
@@ -511,7 +519,7 @@ FAQ_ICON = ["library-big", "database", "scale", "languages", "lock-open", "troph
 GOOD_ICON = "lightbulb"
 RUN_ICON = ["list-checks", "repeat-1", "sliders-horizontal", "code", "scan-text", "lock"]
 RUN_ROUTE = {"Anthropic batch API": "Anthropic Message Batches API", "Ollama, local": "Ran locally on MacBook Pro"}
-RUN_COST = {"OpenCode Go": "Subscription", "Ollama, local": "$0"}  # runs whose record carries no per-token cost
+RUN_COST = {"Ollama, local": "$0"}  # runs with no API price: they ran on the maintainer's own machine
 assert len(RUN_ICON) == len(W.RUNS["points"])
 
 
@@ -970,10 +978,10 @@ class Site:
         def mtok(v):
             return f"{v / 1e6:.1f}M"
 
-        def cost(r):
-            if r.get("cost_usd") is not None:
-                return f"${r['cost_usd']:.2f}"
-            return f'<span class="nil">{esc(RUN_COST.get(r["route"], "Not recorded"))}</span>'
+        def cost(m):
+            if m["cost"] is not None:
+                return f"${m['cost']:.2f}"
+            return f'<span class="nil">{esc(RUN_COST.get(m["run"]["route"], "Not recorded"))}</span>'
         rows = []
         for m in d.models:
             r = m["run"]
@@ -983,16 +991,16 @@ class Site:
                         f'<td>{esc(RUN_ROUTE.get(r["route"], r["route"]))}</td><td>{esc(run_thinking(r["settings"]))}</td>'
                         f'<td>{a.day} {a:%b %Y}</td><td>{run_took(a, b)}</td><td class="n">{num(r.get("refusals"))}</td>'
                         f'<td class="n">{num((r.get("errors") or 0) + (r.get("empty") or 0))}</td><td class="n">{num(r.get("truncated"))}</td>'
-                        f'<td class="n">{mtok(r["input_tokens"])} / {mtok(r["output_tokens"])}</td><td class="n">{cost(r)}</td>'
+                        f'<td class="n">{mtok(r["input_tokens"])} / {mtok(r["output_tokens"])}</td><td class="n">{cost(m)}</td>'
                         f'<td class="f"><a href="{GITHUB}/tree/main/results/models/{esc(m["id"])}">Files{icon("arrow-up-right")}</a></td></tr>')
         pts = [p.format(n=fmt(d.total)) for p in W.RUNS["points"]]
         readme = f'<a href="{GITHUB}/blob/main/results/models/README.md">the results notes</a>'
-        total = sum(m["run"]["cost_usd"] for m in d.models if m["run"].get("cost_usd") is not None)
+        total = sum(m["cost"] for m in d.models if m["cost"] is not None)
         return f"""<section class="card rv" id="runs" aria-labelledby="h-runs">
 {two(W.RUNS["lead"], W.RUNS["grey"], "h-runs", cls="sm")}
 {icon_list(pts, RUN_ICON).replace('<ul class="cav">', '<ul class="cav c2">', 1)}
 <div class="hm-s rt-s"><table class="rt"><caption class="hm-sr">Each run, in leaderboard order</caption><thead><tr>{thead}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>
-<p class="note">{W.RUNS["note"].format(readme=readme)} {W.RUNS["cost"].format(total=f"${total:.2f}")}</p>
+<p class="note">{W.RUNS["note"].format(readme=readme)} {W.RUNS["cost"].format(total=f"${total:.2f}", n=len(d.models))}</p>
 </section>"""
 
     # ---- a model's maker mark (one symbol per maker, drawn from the page's sprite) and its hue
