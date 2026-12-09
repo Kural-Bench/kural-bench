@@ -32,6 +32,13 @@
 *{box-sizing:border-box;min-width:0;margin:0;padding:0}
 html{background:var(--base);scroll-padding-top:calc(var(--m) + 80px);-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{color:var(--ink);font:400 16px/1.68 var(--sans);font-feature-settings:"calt","liga";-webkit-font-smoothing:antialiased;overflow-x:clip}
+/* scrollbars: a thin rounded thumb on a clear track, in the ink of whatever it scrolls; it widens under the pointer */
+::-webkit-scrollbar{width:14px;height:14px}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-thumb{min-height:48px;min-width:48px;border:4px solid transparent;border-radius:7px;background:color-mix(in oklch,var(--ink) 22%,transparent) padding-box}
+::-webkit-scrollbar-thumb:hover{border-width:3px;background-color:color-mix(in oklch,var(--ink) 38%,transparent)}
+::-webkit-scrollbar-thumb:active{background-color:color-mix(in oklch,var(--ink) 50%,transparent)}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:color-mix(in oklch,var(--ink) 26%,transparent) transparent}}
 .dk{color:var(--ink)}
 ::selection{background:var(--ink);color:var(--canvas)}
 a{color:inherit;text-decoration:none}
@@ -365,7 +372,7 @@ button.hb-r{cursor:pointer}
 .flw.on [data-m]:not(.hi){opacity:.22}
 
 /* ---- the task map: every model on every task; the colour is the track, its depth the score */
-.hm-s{overflow-x:auto;margin:0 -12px;padding:0 12px 4px;scrollbar-width:thin}
+.hm-s{overflow-x:auto;margin:0 -12px;padding:0 12px 4px}
 .hm{width:100%;min-width:900px;border-collapse:separate;border-spacing:3px;font-size:12px;line-height:16px;font-variant-numeric:tabular-nums}
 .hm th{padding:4px;font-weight:400;color:var(--ghost);text-align:center;vertical-align:bottom}
 .hm-g th{padding:12px 4px 6px;text-align:left;font-weight:500;color:var(--ink2);border-bottom:1px solid var(--edge-soft)}
