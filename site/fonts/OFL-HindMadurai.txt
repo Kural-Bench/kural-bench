@@ -1,8 +1,9 @@
-Copyright 2017 IBM Corp. (IBM Plex Sans, IBM Plex Mono), with Reserved Font Name "Plex".
-Copyright 2022 The Noto Project Authors (https://github.com/notofonts/tamil).
+Copyright (c) 2015 Indian Type Foundry (info@indiantypefoundry.com) HindMadurai-Regular.ttf: Copyright (c) 2015 Indian Type Foundry (info@indiantypefoundry.com) HindMadurai-Medium.ttf: Copyright (c) 2015 Indian Type Foundry (info@indiantypefoundry.com) HindMadurai-SemiBold.ttf: Copyright (c) 2015 Indian Type Foundry (info@indiantypefoundry.com) HindMadurai-Bold.ttf: Copyright (c) 2015 Indian Type Foundry (info@indiantypefoundry.com)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
-This license is copied below, and is also available with a FAQ at: https://openfontlicense.org
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
 
 -----------------------------------------------------------
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007

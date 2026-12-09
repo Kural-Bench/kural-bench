@@ -9,8 +9,8 @@ results/baselines/summary.json, kuralbench/__init__.py and CITATION.cff. Every T
 source/*.jsonl, data/dev/*.jsonl, docs/SPEC.md or kuralbench/prosody.py output. The output is deterministic: no
 timestamps (dates come from CITATION.cff), so the same inputs give the same bytes.
 
-Not written here (committed outputs of other tools, copied through): site/fonts/* (tools/site/fonts.py) and the PNG
-icons and favicon.ico (tools/site/icons.py).
+Not written here (committed files, copied through): site/fonts/* (vendored, checked by tools/site/fonts.py) and the
+PNG icons and favicon.ico (tools/site/icons.py). Icons on the pages are Lucide, inlined from tools/site/lucide.py.
 """
 import argparse
 import base64
@@ -29,11 +29,15 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools" / "brand"))
+sys.path.insert(0, str(HERE))
 
 import kuralbench  # noqa: E402
 from kuralbench import prosody, release  # noqa: E402
 from kuralbench.baselines import NOTES as BASELINE_NOTES, ORDER as BASELINE_ORDER  # noqa: E402
 import readme_numbers as rn  # noqa: E402
+from lucide import BRANDS, ICONS  # noqa: E402
+from marks import HUES, MARKS, model_style  # noqa: E402
+import math  # noqa: E402
 
 SITE = ROOT / "site"
 EXTERNAL_DIRS = ("fonts",)
@@ -80,21 +84,26 @@ EXPECTED = {
     "venba": "The lines of a new kural venba, in Tamil script",
 }
 
-# ------------------------------------------------------------------ design tokens (the one place colours live)
-LIGHT = {"page": "#FAFAF9", "card": "#FFFFFF", "surface": "#F4F4F2", "ink": "#0C0C0E", "ink-2": "#3F3F46",
-         "muted": "#6B6B73", "rule": "#E6E6E3", "rule-2": "#D2D2CE", "accent": "#D23C2A", "accent-text": "#B8321F",
-         "accent-soft": "#FDF1EF", "ok": "#15803D", "ok-soft": "#EEFAF2", "shadow": "0 1px 2px rgb(12 12 14 / .05)"}
-DARK = {"page": "#09090B", "card": "#111113", "surface": "#18181B", "ink": "#FAFAFA", "ink-2": "#D4D4D8",
-        "muted": "#A1A1AA", "rule": "#26262A", "rule-2": "#3A3A40", "accent": "#FF6A55", "accent-text": "#FF8270",
-        "accent-soft": "#2A1411", "ok": "#4ADE80", "ok-soft": "#0D2016", "shadow": "0 1px 2px rgb(0 0 0 / .5)"}
-
-THEME_BOOT = ("try{var d=document.documentElement,t=localStorage.getItem('kb-theme');"
-              "if(t==='light'||t==='dark')d.dataset.theme=t;d.classList.add('js')}catch(e){}")
-
-
-def css_vars(tokens, indent):
-    pad = " " * indent
-    return "\n".join(f"{pad}--{k}:{v};" for k, v in tokens.items())
+# ------------------------------------------------------------------ theme (the colours themselves live in site.css)
+THEME_COLOR = {"light": "#ffffff", "dark": "#060708"}  # the page base of each theme, for the browser's own chrome
+# The hero tint follows the sky over Pollachi (UTC+05:30) by hour: name, from, to, x, light, dark.
+SKY = [["dawn", 5, 8, "22%", "oklch(.87 .07 60)", "oklch(.45 .08 45)"],
+       ["day", 8, 16, "50%", "oklch(.85 .07 232)", "oklch(.42 .08 245)"],
+       ["dusk", 16, 19, "78%", "oklch(.85 .08 40)", "oklch(.44 .09 30)"],
+       ["night", 19, 5, "50%", "oklch(.8 .06 275)", "oklch(.36 .08 275)"]]
+# Before first paint: the theme the reader chose, else the device's; the browser chrome colour; the sky. The CSP allows
+# this one inline script by its hash (headers()).
+THEME_BOOT = (
+    "(function(){var d=document.documentElement,t=null;try{t=localStorage.getItem('kb-theme')}catch(e){}"
+    "d.dataset.theme=t==='light'||t==='dark'?t:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';"
+    "d.classList.add('js');"
+    f"var C={json.dumps(THEME_COLOR, separators=(',', ':'))},c=function(){{var m=document.querySelector('meta[name=theme-color]');"
+    "if(m)m.content=C[d.dataset.theme]};c();new MutationObserver(c).observe(d,{attributes:true,attributeFilter:['data-theme']});"
+    f"var S={json.dumps(SKY, separators=(',', ':'))};"
+    "window.kbSky=function(){var h=Math.floor((Date.now()/36e5+5.5)%24),b=S[1];"
+    "S.forEach(function(s){if(s[1]<s[2]?h>=s[1]&&h<s[2]:h>=s[1]||h<s[2])b=s});"
+    "d.style.setProperty('--sky-lt',b[4]);d.style.setProperty('--sky-dk',b[5]);d.style.setProperty('--sky-x',b[3]);return b[0]};"
+    "window.kbSky()})()")
 
 
 # ------------------------------------------------------------------ helpers
@@ -143,11 +152,10 @@ def rich(s):
         lines = para.split("\n")
         rows = [SEER_ROW.fullmatch(l) for l in lines]
         if len(lines) > 1 and all(rows):
-            lis = "".join(f'<li><span class="sl-n">{m.group(1)}</span><span class="sl-w">{ta(m.group(2))}</span></li>'
-                          for m in rows)
-            out.append(f'<ol class="seer-list">{lis}</ol>')
+            lis = "".join(f'<li><span>{m.group(1)}</span><span>{ta(m.group(2))}</span></li>' for m in rows)
+            out.append(f'<ol class="slist">{lis}</ol>')
         elif is_verse(para):
-            out.append('<div class="verse" lang="ta">' + "".join(f'<span class="verse-l">{esc(l)}</span>' for l in lines)
+            out.append('<div class="verse" lang="ta">' + "".join(f'<span>{esc(l)}</span>' for l in lines)
                        + "</div>")
         else:
             out.append("<p>" + "<br>".join(ta(l) for l in lines) + "</p>")
@@ -160,6 +168,11 @@ def plain(s):
 
 def fmt(n):
     return f"{n:,}"
+
+
+def num2(x):
+    """A score in a small cell: two places without the leading zero, and 0 and 1 as they are."""
+    return "1" if x >= 0.995 else "0" if x < 0.005 else f"{x:.2f}".lstrip("0")
 
 
 def score3(x):
@@ -359,9 +372,19 @@ class Data:
             d = json.loads(p.read_text(encoding="utf8"))
             rep = d["report"]
             ht = rep["headline_tracks"]
-            self.models.append({"model": d["model"], "version": d.get("version", ""), "split": d.get("split", rep.get("split", "")),
-                                "headline": rep["headline"], "ci": rep.get("ci95", {}).get("headline"),
-                                "tracks": {k: ht[k] for k in kuralbench.HEADLINE_TRACKS}})
+            ci = rep.get("ci95", {})
+            run = d.get("run", {})
+            self.models.append({"id": p.stem, "model": d["model"], "version": d.get("version", ""),
+                                "split": d.get("split", rep.get("split", "")), "headline": rep["headline"],
+                                "ci": ci.get("headline"), "tracks": {k: ht[k] for k in kuralbench.HEADLINE_TRACKS},
+                                "tci": {k: v for k, v in (ci.get("headline_tracks") or {}).items()
+                                        if k in kuralbench.HEADLINE_TRACKS and v},
+                                "route": run.get("route", ""), "settings": run.get("settings", ""),
+                                "sampling": run.get("sampling", ""), "responses": run.get("responses"),
+                                "short": re.sub(r"^Claude | Flash$", "", d["model"]),
+                                "tasks": {t: v["score"] for t, v in rep["tasks"].items()},
+                                "taski": {t: v for t, v in (ci.get("tasks") or {}).items() if v},
+                                "refusals": run.get("refusals") or 0})
         self.models.sort(key=lambda m: -m["headline"])
 
     def _results_form(self):
@@ -400,18 +423,72 @@ def diff_marks(a, b):
 
 
 # ------------------------------------------------------------------ page shell
-ICON_GITHUB = ('<svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>')
-ICON_THEME = ('<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/><path fill="currentColor" d="M10 3a7 7 0 0 1 0 14Z"/></svg>')
-ICON_MENU = ('<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><path class="m-top" d="M3 6.5h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path class="m-bot" d="M3 13.5h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>')
-ICON_ARROW_R = ('<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>')
-ICON_ARROW_L = ('<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M13 8H3M7 4 3 8l4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>')
-ICON_CHEV = ('<svg class="chev" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>')
-ICON_COPY = ('<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M10.5 3.5v-.5a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>')
+def icon(name, cls="", draw=False, show=None):
+    """A Lucide icon, inline. draw: strokes carry pathLength 1 so an icon disc can draw them in (site.css)."""
+    pl = ' pathLength="1"' if draw else ""
+    inner = "".join(f"<{t} {a}{pl}/>" for t, a in ICONS[name])
+    c = "lucide" + (" " + cls if cls else "")
+    sh = f' data-show="{show}"' if show else ""
+    return f'<svg class="{c}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"{sh}>{inner}</svg>'
 
-WRAP = ' class="wrap-pre"'
-FLAG_CLS = ' class="is-flag"'
-NAV = [("Tasks", "/tasks/"), ("Baselines", "/#baselines"), ("Leaderboard", "/leaderboard/"), ("Run", "/#run"),
-       ("Cite", "/#cite")]
+
+def brand(name):
+    return f'<svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{BRANDS[name]}</svg>'
+
+
+def copy_glyph():
+    return f'<span class="cp">{icon("copy", "cpy")}{icon("check", "ok")}</span>'
+
+
+def two(lead, grey, hid, level=2, cls=""):
+    """A two-tone heading: the lead sentence in ink, the rest in grey. Both are HTML already."""
+    c = "two" + (" " + cls if cls else "")
+    return f'<h{level} class="{c}" id="{hid}">{lead} <span class="g">{grey}</span></h{level}>'
+
+
+def lc_first(t):
+    """Lower-case a phrase's first letter unless it starts with a proper noun."""
+    return t if t.startswith("Tamil") else t[:1].lower() + t[1:]
+
+
+def and_list(xs):
+    xs = list(xs)
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+CSS_SLOT = "__SITE_CSS__"
+NAV = [("Home", "/"), ("Tasks", "/tasks/"), ("Leaderboard", "/leaderboard/")]
+NAV_ICON = {"/": "house", "/tasks/": "list-checks", "/leaderboard/": "chart-no-axes-column"}
+DISPLAY_TRACKS = ("text", "meaning", "metre", "recall")
+TRACK_ICON = {"text": "type", "meaning": "languages", "metre": "audio-lines", "recall": "book-open"}
+HOME_SECTIONS = [("kural", "Kural 1"), ("glance", "At a glance"), ("measures", "What it measures"),
+                 ("baselines", "Baselines without a model"), ("results", "Results"), ("run", "Run it"),
+                 ("canary", "Canary string"), ("files", "Files"), ("dev", "The dev split"), ("faq", "Questions"),
+                 ("cite", "Cite it")]
+# What each task asks, short enough to follow "KuralBench asks a model to" on one line of the rolling list.
+ROLL = {
+    "quote": "quote a kural.", "complete": "end the couplet.", "cloze": "fill the gap.", "locate": "give its number.",
+    "exact_pick": "spot exact text.", "witness": "catch a misreading.", "ta_to_en": "pick its English.",
+    "en_to_ta": "find its kural.", "adhikaram": "name the chapter.", "paraphrase": "match its prose.",
+    "gloss": "match the gloss.", "venba_check": "check the metre.", "feet": "name the feet.",
+    "seer_split": "split the seers.", "compose": "write a venba.",
+}
+assert set(ROLL) == set(kuralbench.TASKS)
+FONT_CSS = "".join([
+    '@font-face{font-family:"Geist";font-style:normal;font-weight:400 700;font-display:swap;src:url(/fonts/geist-latin.woff2) format("woff2");'
+    "unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}\n",
+    '@font-face{font-family:"Geist";font-style:normal;font-weight:400 700;font-display:swap;src:url(/fonts/geist-latin-ext.woff2) format("woff2");'
+    "unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}\n",
+    *(f'@font-face{{font-family:"Hind Madurai";font-style:normal;font-weight:{w};font-display:swap;src:url(/fonts/hind-madurai-tamil-{w}.woff2) format("woff2");'
+      "size-adjust:96%;ascent-override:100%;descent-override:30%;line-gap-override:0%;unicode-range:U+0B82-0BFA,U+200C-200D,U+25CC}\n"
+      for w in (400, 500, 600)),
+    '@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:100 800;font-display:swap;src:url(/fonts/jetbrains-mono-latin.woff2) format("woff2");'
+    "unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}\n",
+    '@font-face{font-family:"Geist Fallback";src:local("Arial"),local("Helvetica"),local("Liberation Sans");size-adjust:105.54%;ascent-override:95.22%;descent-override:27.95%;line-gap-override:0%}\n',
+    '@font-face{font-family:"JetBrains Mono Fallback";src:local("Menlo"),local("DejaVu Sans Mono"),local("Courier New");size-adjust:99.66%;ascent-override:102.35%;descent-override:30.1%;line-gap-override:0%}\n',
+])
+FONTS_NEEDED = ("fonts/geist-latin.woff2", "fonts/geist-latin-ext.woff2", "fonts/jetbrains-mono-latin.woff2",
+                "fonts/hind-madurai-tamil-400.woff2", "fonts/hind-madurai-tamil-500.woff2", "fonts/hind-madurai-tamil-600.woff2")
 
 
 class Site:
@@ -420,67 +497,171 @@ class Site:
         self.files = {}
         self.pages = []  # (path, url path) for the sitemap
         self.assets = {}
+        self.vars = {}  # generated class -> custom properties (site.css has no other way to take data: CSP)
+        self.sprite = self._sprite()
 
     def add(self, path, content):
         self.files[path] = content.encode("utf8") if isinstance(content, str) else content
 
-    # ---- parts
-    def header(self, current):
-        cur = ' aria-current="page"'
-        links = "".join(f'<a href="{h}"{cur if h == current else ""}>{n}</a>' for n, h in NAV)
-        return f"""<header class="site-header">
-<div class="wrap bar">
-<a class="brand" href="/" aria-label="KuralBench, home"><img class="mark mark-light" src="/assets/mark-light.svg" width="28" height="28" alt=""><img class="mark mark-dark" src="/assets/mark-dark.svg" width="28" height="28" alt=""><span>KuralBench</span></a>
-<nav class="nav" id="site-nav" aria-label="Main">{links}</nav>
-<div class="tools">
-<a class="icon-btn" href="{esc(self.d.repo)}" aria-label="KuralBench on GitHub">{ICON_GITHUB}</a>
-<button class="icon-btn" type="button" data-theme-toggle aria-label="Switch colour theme">{ICON_THEME}</button>
-<button class="icon-btn menu-btn" type="button" data-menu aria-expanded="false" aria-controls="site-nav" aria-label="Menu">{ICON_MENU}</button>
-</div>
-</div>
-</header>"""
+    # ---- data-driven positions: one generated class per distinct set of custom properties
+    def v(self, **kw):
+        decl = ";".join(f"--{k}:{self._num(val)}" for k, val in sorted(kw.items()))
+        name = "v-" + hashlib.sha256(decl.encode("utf8")).hexdigest()[:8]
+        assert self.vars.get(name, decl) == decl
+        self.vars[name] = decl
+        return name
 
-    def footer(self):
+    @staticmethod
+    def _num(x):
+        return (f"{x:.2f}".rstrip("0").rstrip(".") or "0") if isinstance(x, float) else str(x)
+
+    def _sprite(self):
+        """The palm mark as one symbol (ink leaves in currentColor, the accent leaf in --red), with its masks."""
+        svg = (ROOT / ".github" / "assets" / "mark-light.svg").read_text(encoding="utf8")
+        inner = svg[svg.index(">") + 1:svg.rindex("</svg>")]
+        inner = re.sub(r"<title\b.*?</title>|<desc\b.*?</desc>|<defs></defs>", "", inner, flags=re.S)
+        masks = re.findall(r"<mask\b.*?</mask>", inner, re.S)
+        rest = re.sub(r"<mask\b.*?</mask>", "", inner, flags=re.S)
+        assert len(masks) == 7 and rest.count('fill="#D23C2A"') == 1 and rest.count('fill="#16161A"') == 7
+        rest = rest.replace('fill="#16161A"', 'fill="currentColor"').replace('fill="#D23C2A"', 'class="kba"')
+        assert "#" not in re.sub(r"url\(#ml\d\)", "", rest)
+        return (f'<svg class="sprite" aria-hidden="true" focusable="false"><defs>{"".join(masks)}</defs>'
+                f'<symbol id="kb" viewBox="0 0 64 64">{rest}</symbol></svg>')
+
+    def seal(self):
         d = self.d
-        return f"""<footer class="site-footer">
-<div class="wrap">
-<div class="foot-grid">
-<div class="foot-brand"><a class="brand" href="/" aria-label="KuralBench, home"><img class="mark mark-light" src="/assets/mark-light.svg" width="28" height="28" alt=""><img class="mark mark-dark" src="/assets/mark-dark.svg" width="28" height="28" alt=""><span>KuralBench</span></a>
-<p class="muted small">Version {esc(d.version)} · {esc(d.licence)}</p></div>
-<ul class="foot-links">
-<li><a href="{esc(d.repo)}">GitHub</a></li>
-<li><a href="{HF}">Hugging Face</a></li>
-<li><a href="/spec.md">Spec</a></li>
-<li><a href="/llms.txt">llms.txt</a></li>
-</ul>
-<p class="small muted foot-by">Maintained by <a href="{MAINTAINER_URL}">Ashwin Gopalsamy</a></p>
-</div>
-</div>
-</footer>"""
+        ring = f"KURALBENCH · THIRUKKURAL · v{d.version} · {d.licence} · "
+        return (f'<span class="seal" id="skyl" role="img" aria-label="KuralBench seal: Thirukkural, version {esc(d.version)}, {esc(d.licence)}">'
+                '<svg viewBox="0 0 120 120" aria-hidden="true" focusable="false"><defs><filter id="press" x="-8%" y="-8%" width="116%" height="116%" color-interpolation-filters="sRGB">'
+                '<feFlood class="sb" result="b"/><feComposite in="b" in2="SourceAlpha" operator="in" result="fill"/>'
+                '<feOffset in="SourceAlpha" dy="1.1" result="dn"/><feGaussianBlur in="dn" stdDeviation=".7" result="dnb"/>'
+                '<feComposite in="SourceAlpha" in2="dnb" operator="out" result="rim"/><feFlood class="ss" result="s"/>'
+                '<feComposite in="s" in2="rim" operator="in" result="shade"/><feOffset in="SourceAlpha" dy=".9" result="up"/>'
+                '<feComposite in="up" in2="SourceAlpha" operator="out" result="lip"/><feFlood class="sl" result="l"/>'
+                '<feComposite in="l" in2="lip" operator="in" result="light"/><feMerge><feMergeNode in="fill"/><feMergeNode in="shade"/>'
+                '<feMergeNode in="light"/></feMerge></filter><path id="ring" d="M60 14a46 46 0 1 1 -.001 0"/></defs>'
+                '<g filter="url(#press)" fill="none" stroke="#000"><circle cx="60" cy="60" r="57" stroke-width="1.25"/>'
+                '<circle cx="60" cy="60" r="41" stroke-width=".75"/><text fill="#000" stroke="none" font-size="8" font-weight="600" '
+                f'letter-spacing="1.5" xml:space="preserve"><textPath href="#ring" textLength="289" lengthAdjust="spacing">{esc(ring)}</textPath></text>'
+                '<use href="#kb" x="33" y="33" width="54" height="54" fill="#000" stroke="none"/></g></svg></span>')
+
+    # ---- controls
+    @staticmethod
+    def seg(items, *, id, cls="", tag="div", label=None, current=0, tabs=False, controls=None):
+        """A segmented control: one ink pill slides under fixed-width items, carrying an inverted copy of the labels.
+        items: (label, href) for links, (label, None, attrs) for buttons. current None hides the pill."""
+        has = current is not None
+        c = " ".join(x for x in ("seg", cls, f"i{current}" if has and current else "", "" if has else "none") if x)
+        out = []
+        for i, it in enumerate(items):
+            lab, href = it[0], it[1]
+            more = it[2] if len(it) > 2 else ""
+            if href is not None:
+                cur = ' aria-current="page"' if i == current else ""
+                out.append(f'<a data-i="{i}" href="{href}"{cur}>{esc(lab)}</a>')
+            elif tabs:
+                sel = "true" if i == current else "false"
+                out.append(f'<button type="button" data-i="{i}" role="tab" id="{id}-t{i}" aria-controls="{controls[i]}" '
+                           f'aria-selected="{sel}" tabindex="{0 if i == current else -1}"{more}>{esc(lab)}</button>')
+            else:
+                out.append(f'<button type="button" data-i="{i}" aria-pressed="{"true" if i == current else "false"}"{more}>{esc(lab)}</button>')
+        inv = "".join(f"<span>{esc(it[0])}</span>" for it in items)
+        role = ' role="tablist"' if tabs else ""
+        al = f' aria-label="{esc(label)}"' if label else ""
+        return (f'<{tag} class="{c}" id="{id}"{role}{al}>{"".join(out)}'
+                f'<span class="ind" aria-hidden="true"><span class="inv">{inv}</span></span></{tag}>')
+
+    # ---- parts of every page
+    def header(self, current):
+        i = next((k for k, (_, h) in enumerate(NAV) if h == current), None)
+        nav = self.seg(NAV, id="nav", tag="nav", cls="glass fx", label="Pages", current=i)
+        return ('<header class="hdr">'
+                '<a class="brand glass fx hov press" href="/" aria-label="KuralBench, home"><svg class="mark" aria-hidden="true"><use href="#kb"/></svg>KuralBench</a>'
+                '<span class="sp"></span>'
+                f'<button class="circ glass fx hov press thm hthm" type="button" aria-label="Switch theme">{icon("sun", show="sun")}{icon("moon", show="moon")}</button>'
+                f'<button class="circ glass fx hov press hsearch" id="openpal" type="button" aria-label="Search, press Command K">{icon("search")}</button>'
+                f"{nav}</header>")
+
+    def mbar(self, current):
+        a = "".join(f'<a href="{h}"{" class=" + chr(34) + "on" + chr(34) + " aria-current=" + chr(34) + "page" + chr(34) if h == current else ""}>{icon(NAV_ICON[h])}{n}</a>'
+                    for n, h in NAV)
+        return (f'<nav class="mbar glass fx" aria-label="Pages">{a}'
+                f'<button type="button" id="mpal" aria-label="Search">{icon("search")}Search</button></nav>')
+
+    def cta(self):
+        d = self.d
+        return (f'<section class="cta rv" aria-label="Get started"><span class="tilemark" aria-hidden="true"><svg><use href="#kb"/></svg></span>'
+                f"<h2>Score your model on the Thirukkural.</h2>"
+                f'<div class="btns"><a class="cap ink press" href="{esc(d.results_form)}">Submit a result{icon("arrow-up-right")}</a>'
+                f'<a class="cap glass hov press" href="/spec.md">Read the spec</a></div></section>')
+
+    def footer(self, current):
+        d = self.d
+        links = [("Tasks", "/tasks/"), ("Leaderboard", "/leaderboard/"), ("Spec", "/spec.md"), ("Markdown", "/index.md"),
+                 ("llms.txt", "/llms.txt")]
+        fl = "".join(f'<a href="{h}"{" aria-current=" + chr(34) + "page" + chr(34) if h == current else ""}>{n}</a>' for n, h in links)
+        socs = "".join(f'<a class="circ s40 press fsi" href="{esc(u)}" aria-label="KuralBench on {n}" title="{n}">{brand(n)}</a>'
+                       for n, u in (("GitHub", d.repo), ("Hugging Face", HF)))
+        return (f'<footer><span class="fwm">KuralBench</span>'
+                f'<nav class="fsocs" aria-label="KuralBench elsewhere">{socs}</nav>'
+                f'<nav class="flinks" aria-label="Footer">{fl}</nav>'
+                f'<div class="fctl"><button class="circ s40 press snd" id="snd" type="button" aria-pressed="true" aria-label="Interaction sounds">'
+                f'{icon("volume-2", show="on")}{icon("volume-x", show="off")}</button>'
+                f'<button class="circ s40 press thm" type="button" aria-label="Switch theme">{icon("sun", show="sun")}{icon("moon", show="moon")}</button></div>'
+                f'<div class="fmeta"><span>Version {esc(d.version)}</span><span>{esc(d.licence)}</span>'
+                f'<a class="fcred" href="{MAINTAINER_URL}">Maintained by Ashwin Gopalsamy{icon("arrow-up-right")}</a></div></footer>')
+
+    def palette(self):
+        d = self.d
+        li = []
+
+        def item(go, label, text, kind, ico):
+            li.append(f'<li role="option" data-go="{esc(go)}" data-label="{esc(label.lower())}">{icon(ico)}<span>{text}</span><em>{esc(kind)}</em></li>')
+        for n, h in NAV:
+            item(h, n + " page", esc(n), "Page", NAV_ICON[h])
+        item("/spec.md", "specification spec markdown", "Specification", "File", "file-text")
+        item("/llms.txt", "llms.txt agents", "llms.txt", "File", "file-text")
+        for sid, name in HOME_SECTIONS:
+            item(f"/#{sid}", name, esc(name), "Home", "chevron-right")
+        for t in d.tasks:
+            x = d.task[t]
+            item(f"/tasks/{t}/", f"{t} {x['name']} {x['track']}", f'{esc(x["name"])} <code>{t}</code>', TRACK_TITLE[x["track"]],
+                 TRACK_ICON[x["track"]])
+        item("theme", "switch theme dark light", "Switch theme", "T", "sun-moon")
+        item("sound", "sound on off audio", "Turn sounds on or off", "Action", "volume-2")
+        item("grid", "layout grid columns", "Show the layout grid", "G", "grid-3x3")
+        none = (f'<li class="none" hidden>{icon("search-x")}<b>Nothing matches</b>'
+                "<span>Try a task id such as witness, or a word such as metre.</span></li>")
+        return ('<template id="paltpl"><div class="scrim"><div class="pal" role="dialog" aria-modal="true" aria-label="Search KuralBench">'
+                f'<label>{icon("search")}<input id="pq" type="text" placeholder="Search pages, tasks and actions" autocomplete="off" '
+                'spellcheck="false" aria-label="Search" aria-controls="pul"><kbd>esc</kbd></label>'
+                f'<ul id="pul" role="listbox" aria-label="Results">{"".join(li)}{none}</ul>'
+                '<div class="pk"><span><kbd>↑</kbd><kbd>↓</kbd>move</span><span><kbd>↵</kbd>open</span><span><kbd>esc</kbd>close</span></div>'
+                "</div></div></template>")
 
     def page(self, path, title, desc, body, *, ld=None, tamil=False, home=False, current=None, robots=None,
-             sitemap=True):
+             sitemap=True, cta=True):
         d = self.d
         canon = d.url(path)
         og_img = d.url("/social-preview.png")
-        css, js = self.assets["css"], self.assets["js"]
-        fonts = ['<link rel="preload" href="/fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>']
+        cur = path if current is None else current
+        fonts = ['<link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>']
         if tamil:
-            fonts.append('<link rel="preload" href="/fonts/noto-sans-tamil-400.woff2" as="font" type="font/woff2" crossorigin>')
+            fonts.append('<link rel="preload" href="/fonts/hind-madurai-tamil-400.woff2" as="font" type="font/woff2" crossorigin>')
         alt = '<link rel="alternate" type="text/markdown" href="/index.md">\n' if home else ""
         ldt = "".join(f'<script type="application/ld+json">{dumps_json(b)}</script>\n' for b in (ld or []))
         meta_robots = f'<meta name="robots" content="{robots}">\n' if robots else ""
+        grid = "".join("<i></i>" for _ in range(12))
         out = f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{esc(title)}</title>
 <meta name="description" content="{esc(desc)}">
 {meta_robots}<link rel="canonical" href="{esc(canon)}">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="{LIGHT['page']}">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="{DARK['page']}">
+<meta name="theme-color" content="{THEME_COLOR['light']}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="KuralBench">
 <meta property="og:title" content="{esc(title)}">
@@ -501,17 +682,24 @@ class Site:
 <link rel="license" href="{LICENCE_URLS.get(d.licence, '')}">
 {alt}{chr(10).join(fonts)}
 <script>{THEME_BOOT}</script>
-<link rel="stylesheet" href="/assets/{css}">
+<link rel="stylesheet" href="/assets/{CSS_SLOT}">
+<script src="/assets/{self.assets['js']}" defer></script>
 {ldt}</head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
-{self.header(current or path)}
-<main id="main">
+{self.sprite}
+<a class="skip glass fx" href="#main">Skip to content</a>
+{self.header(cur)}
+<main class="page" id="main" tabindex="-1">
 {body}
 </main>
-{self.footer()}
-<p class="sr-only" role="status" aria-live="polite" id="live"></p>
-<script src="/assets/{js}" defer></script>
+<div class="page tail">
+{self.cta() if cta else ""}
+{self.footer(cur)}
+</div>
+{self.mbar(cur)}
+<div class="toast" id="toast" role="status" aria-live="polite">{icon("check")}<span></span></div>
+<div class="gridov" id="gridov" aria-hidden="true"><div class="cols">{grid}</div><span class="lbl">12 columns · gap 8 · rhythm 26.88</span></div>
+{self.palette()}
 </body>
 </html>
 """
@@ -520,279 +708,449 @@ class Site:
         if sitemap:
             self.pages.append(path)
 
-    # ---- small components
-    @staticmethod
-    def head(kicker, h2, lede, hid, level=2):
-        l = f'<p class="lede">{lede}</p>' if lede else ""
-        return (f'<p class="kicker">{kicker}</p>\n<h{level} id="{hid}">{h2}</h{level}>\n{l}')
+    def crumbs(self, trail):
+        sep = icon("chevron-right")
+        parts = [f'<a href="{h}">{esc(n)}</a>' if h else f'<span aria-current="page">{esc(n)}</span>' for n, h in trail]
+        return f'<nav class="crumbs" aria-label="Breadcrumb">{sep.join(parts)}</nav>'
 
-    @staticmethod
-    def code(text, label, cid, tag="Shell"):
-        return (f'<div class="code"><div class="code-bar"><span>{esc(tag)}</span>'
-                f'<button class="copy" type="button" data-copy="{cid}" aria-label="Copy {esc(label)}">{ICON_COPY}<span>Copy</span></button></div>'
-                f'<pre id="{cid}" tabindex="0"{WRAP if tag == "Text" else ""}><code>{esc(text)}</code></pre></div>')
-
-    def task_card(self, t):
-        x = self.d.task[t]
-        tag = "Headline" if x["headline"] else "Beside"
-        return (f'<a class="tcard" href="/tasks/{t}/" data-track="{x["track"]}">'
-                f'<span class="tcard-top"><span class="tcard-id">{t}</span>'
-                f'<span class="badge" data-headline="{str(x["headline"]).lower()}">{tag}</span></span>'
-                f'<span class="tcard-name">{esc(x["name"])}</span>'
-                f'<span class="tcard-ask">{esc(x["ask"])}</span>'
-                f'<span class="tcard-meta"><span>{fmt(x["n"])} items</span><span>{esc(x["scoring_label"])}</span>'
-                f'<span>{chance_lbl(x["chance"])}</span></span></a>')
-
-    # ---- home sections
+    # ---- home
     def sec_hero(self):
         d = self.d
+        order = [t for tr in DISPLAY_TRACKS for t in d.tracks[tr]]
+        lis = "".join(f'<li class="t-{d.task[t]["track"]}{" on" if i == 0 else ""}" data-href="/tasks/{t}/" data-w="{esc(d.task[t]["name"])}">'
+                      f"{esc(ROLL[t])}</li>" for i, t in enumerate(order))
+        t0 = order[0]
+        return f"""<section class="card s8 tall sky ub" id="top" aria-labelledby="h-hero">
+<div class="mid-v">
+{two("KuralBench.", '<span class="nw">A rule-scored</span> benchmark for the Thirukkural.', "h-hero", 1)}
+<p class="lede">{esc(d.hero_lede)}</p>
+</div>
+<div class="foot"><a class="cap ink press" href="/tasks/">Explore the tasks{icon("arrow-right")}</a><a class="cap glass hov press" href="#run">Run it</a>{self.seal()}</div>
+</section>
+<section class="card s4 tall dk rollc ub" aria-labelledby="h-asks">
+<div class="mid-v">
+<h2 class="roll-h" id="h-asks">KuralBench asks a model to</h2>
+<ul class="roll" id="roll" aria-label="What each of the {len(order)} tasks asks">{lis}</ul>
+</div>
+<div class="foot end"><a class="cap glass hov press" id="rsrc" href="/tasks/{t0}/"><span>{esc(d.task[t0]["name"])}</span>{icon("arrow-right")}</a></div>
+</section>"""
+
+    def sec_kural(self):
+        d = self.d
         k = d.k1
-        lines = k["lines_ta"]
         cells = []
         for i, (s, f, fl) in enumerate(zip(d.k1_seers, d.k1_feet, d.k1_feet_latin)):
-            last = " seer-last" if i == len(d.k1_seers) - 1 else ""
-            cells.append(f'<li class="seer{last}"><span class="seer-n">{i + 1}</span><span class="seer-w" lang="ta">{esc(s)}</span>'
-                         f'<span class="seer-f" lang="ta" title="{esc(fl)}">{esc(f)}</span></li>')
-        groups, at = [], 0
+            last = " last" if i == len(d.k1_seers) - 1 else ""
+            cells.append(f'<li class="seer{last}"><span class="n">{i + 1}</span><span class="w" lang="ta">{esc(s)}</span>'
+                         f'<span class="f" lang="ta" title="{esc(fl)}">{esc(f)}</span></li>')
+        lines, at = [], 0
         for n in d.k1_words:
-            groups.append(cells[at:at + n])
+            lines.append(f'<li><ol class="sline">{"".join(cells[at:at + n])}</ol></li>')
             at += n
-        seers_html = "\n".join(f'<li class="seer-line"><ol>{chr(10).join(g)}</ol></li>' for g in groups)
         wrong = d.k1_wrong
         marked, pos = [], 0
         for s, e in d.k1_wrong_marks:
             marked.append(esc(wrong[pos:s]))
-            marked.append(f'<u class="chg">{esc(wrong[s:e])}</u>')
+            marked.append(f'<mark class="chg">{esc(wrong[s:e])}</mark>')
             pos = e
         marked.append(esc(wrong[pos:]))
         wrong_html = "".join(marked).replace("\n", "<br>")
         pope = esc(d.k1_pope).replace("\n", "<br>")
-        n_lines = len(d.k1_words)
-        lede = d.hero_lede
-        return f"""<section class="hero" aria-labelledby="h-hero">
-<div class="wrap grid">
-<div class="hero-text c5">
-<p class="kicker">Benchmark · v{esc(d.version)} · {esc(d.licence)}</p>
-<h1 id="h-hero">A rule-scored benchmark for the Thirukkural.</h1>
-<p class="lede">{esc(lede)}</p>
-<p class="actions"><a class="btn btn-solid" href="/tasks/">Explore the tasks{ICON_ARROW_R}</a><a class="btn btn-quiet" href="#run">Run it</a></p>
-{self.code(self.install_text(), "the install commands", "c-install", "Install").replace('class="code"', 'class="code code-hero"', 1)}
+        nseer = len(d.k1_seers)
+        return f"""<section class="card rv" id="kural" aria-labelledby="h-kural">
+<div class="split mid4">
+<div>
+{two("One kural, three tracks.", f"Every item traces to a kural id. This is kural {k['number']} as the benchmark sees it: its {word(nseer)} seers with the foot of each, then one view from each headline track.", "h-kural", cls="sm")}
+<p class="note">The last seer, tinted, closes the venba on one of the four endings the metre allows.</p>
 </div>
-<figure class="plate c7" aria-labelledby="plate-cap">
-<div class="plate-head"><span class="plate-no">Kural {k["number"]}</span><span class="plate-st">{n_lines} lines · {esc(d.k1_shape)} seers</span></div>
-<ol class="seers" aria-label="The seven seers of kural {k["number"]}">
-{seers_html}
-</ol>
+<figure class="win plate" aria-labelledby="plate-cap">
+<div class="wbar"><span class="wt">Kural {k["number"]}</span><span class="sp"></span><span>{len(d.k1_words)} lines · {esc(d.k1_shape)} seers</span></div>
+<ol class="seers" aria-label="The {word(nseer)} seers of kural {k["number"]}">{"".join(lines)}</ol>
 <dl class="notes">
-<div class="note"><dt>Text</dt><dd class="note-ta"><span lang="ta">{wrong_html}</span><span class="note-src">One wrong choice from <code>exact_pick:{esc(k["id"])}</code>, two letters changed.</span></dd></div>
-<div class="note"><dt>Meaning</dt><dd class="note-en">{pope}<span class="note-src">{esc(d.k1_pope_author)}, in English.</span></dd></div>
-<div class="note"><dt>Metre</dt><dd class="note-en">{esc(d.k1_shape)} seers, kural venba<span class="note-src">The seers and feet are from the scansion in <code>kuralbench/prosody.py</code>.</span></dd></div>
+<div class="t-text"><dt><i></i>Text</dt><dd><span lang="ta">{wrong_html}</span><small>One wrong choice from <code>exact_pick:{esc(k["id"])}</code>, two letters changed.</small></dd></div>
+<div class="t-meaning"><dt><i></i>Meaning</dt><dd>{pope}<small>{esc(d.k1_pope_author)}, in English.</small></dd></div>
+<div class="t-metre"><dt><i></i>Metre</dt><dd>{esc(d.k1_shape)} seers, kural venba<small>The seers and feet are from the scansion in <code>kuralbench/prosody.py</code>.</small></dd></div>
 </dl>
-<figcaption id="plate-cap" class="sr-only">Kural {k["number"]} set in its {word(len(d.k1_seers))} seers, with the foot of each, and one item from each headline track.</figcaption>
+<figcaption id="plate-cap" class="vh">Kural {k["number"]} set in its {word(nseer)} seers, with the foot of each, and one item from each headline track.</figcaption>
 </figure>
 </div>
 </section>"""
 
-    def sec_stats(self):
+    def sec_glance(self):
         d = self.d
         best = d.best_headline
-        figs = [(fmt(d.total), "items", ""), (str(len(d.tasks)), "tasks", ""), (fmt(d.nkural), "kurals", ""),
+        figs = [(fmt(d.total), "items in the dev split", ""), (str(len(d.tasks)), f"tasks in {word(len(d.tracks))} tracks", ""),
+                (fmt(d.nkural), "kurals; every item traces to one", ""),
                 (score3(d.base[best]["headline"]), "best no-model headline", f"the {best} rule")]
-        li = "".join(f'<li><span class="stat-n">{n}</span><span class="stat-l">{l}</span>'
-                     + (f'<span class="stat-s">{s}</span>' if s else "") + "</li>" for n, l, s in figs)
-        return f'<section class="statline" aria-label="Key figures"><div class="wrap"><ul class="stats">{li}</ul></div></section>'
-
-    def tasklist(self, track, only_headline=True):
-        d = self.d
-        rows = []
-        for t in d.tracks[track]:
-            x = d.task[t]
-            if only_headline and not x["headline"]:
-                continue
-            rows.append(f'<li><a class="tl-id" href="/tasks/{t}/">{t}</a><span class="tl-n">{fmt(x["n"])} items</span>'
-                        f'<span class="tl-g">{esc(x["gloss"])}</span><span class="tl-c">{chance_lbl(x["chance"])}</span></li>')
-        return f'<ul class="tl">{"".join(rows)}</ul>'
-
-    def beside_group(self, label, tasks):
-        d = self.d
-        items = "".join(f'<li><a class="tl-id" href="/tasks/{t}/">{t}</a><span class="floor-v">floor {score3(d.task[t]["best"][1])}</span></li>'
-                        for t in tasks)
-        return f'<div class="beside-g"><h3 class="beside-h">{label}</h3><ul class="beside-l">{items}</ul></div>'
+        pl = "".join(f'<div><span class="big stat">{n}</span><span>{esc(l)}' + (f"<small>{esc(s)}</small>" if s else "") + "</span></div>"
+                     for n, l, s in figs)
+        return f"""<section class="card rv" id="glance" aria-labelledby="h-glance">
+<div class="pil">
+{two("At a glance.", "Every figure on this site is counted from the files of the release.", "h-glance")}
+<div class="pl">{pl}</div>
+</div>
+</section>"""
 
     def sec_measures(self):
         d = self.d
-        cols = []
-        for track in d.tracks:
-            if track == "recall":
-                continue
-            n_head = sum(1 for t in d.tracks[track] if d.task[t]["headline"])
-            cols.append(f"""<div class="col">
-<h3>{TRACK_TITLE[track]}</h3>
-<p>{esc(TRACK_DEF[track])}</p>
-<p class="col-k">{n_head} headline tasks</p>
-{self.tasklist(track)}
-</div>""")
-        beside = (self.beside_group("Recall", d.tracks["recall"])
-                  + self.beside_group("Word-overlap floors", d.overlap_tasks))
-        lede = ("Three tracks, each with its own tasks. A task counts toward the headline only when it tells a model that "
-                "knows the Thirukkural from one that does not.")
-        return f"""<section class="sec" id="measures" aria-labelledby="h-measures">
-<div class="wrap">
-{self.head("Scope", "What it measures", esc(lede), "h-measures")}
-<div class="cols3">{"".join(cols)}</div>
-<div class="beside">
-<p class="beside-t">Reported beside the headline</p>
-<div class="beside-row">{beside}</div>
-<p class="beside-n small muted">A floor is the best score of any rule that knows no Thirukkural. Read a model's score on these tasks against it.</p>
-</div>
-<div class="formula">
-<p class="formula-eq" aria-label="Headline equals the mean of Text, Meaning and Metre"><span class="fq-l">Headline</span> <span class="fq-o">=</span> <span class="fq-f">mean(</span><span class="fq-t">Text</span><span class="fq-c">,</span> <span class="fq-t">Meaning</span><span class="fq-c">,</span> <span class="fq-t">Metre</span><span class="fq-f">)</span></p>
-<p class="formula-n">Each track is taken over its headline tasks only. <a href="{esc(d.blob("docs/SPEC.md"))}">Read the definition in the spec</a>.</p>
+        n_over = len(d.overlap_tasks)
+        return f"""<section class="card dk rv" id="measures" aria-labelledby="h-measures">
+<div class="split">
+{two("What it measures.", "Three tracks make the headline. A task counts toward it only when it tells a model that knows the Thirukkural from one that does not.", "h-measures", cls="sm")}
+<div>
+<p class="eq" role="img" aria-label="Headline equals the mean of Text, Meaning and Metre"><b>Headline</b> = mean(<span class="tv t-text">Text</span>, <span class="tv t-meaning">Meaning</span>, <span class="tv t-metre">Metre</span>)</p>
+<p class="eqn">Each track is taken over its headline tasks only. Recall, and the {word(n_over)} tasks that word overlap solves with no model, are scored and reported beside it, against their floors. <a href="{esc(d.blob("docs/SPEC.md"))}">The definition in the spec</a>.</p>
 </div>
 </div>
 </section>"""
 
-    def sec_tasks(self):
+    def task_row(self, t, full=False):
+        x = self.d.task[t]
+        if x["flagged"]:
+            st = f'<span class="st f">floor {score3(x["best"][1])}</span>'
+        else:
+            st = f'<span class="st">{chance_lbl(x["chance"])}</span>'
+        if full:
+            d1 = (f'<span class="d">{esc(x["ask_full"])}</span>'
+                  f'<span class="d"><code>{t}</code> · {fmt(x["n"])} items · {esc(x["scoring_label"])}</span>')
+        else:
+            d1 = f'<span class="d"><code>{t}</code> · {fmt(x["n"])} items</span>'
+        return f'<a href="/tasks/{t}/"><span><b>{esc(x["name"])}</b>{d1}</span>{st}{icon("arrow-right")}</a>'
+
+    def track_card(self, tr, prefix, full=False):
         d = self.d
-        groups = []
-        for track in d.tracks:
-            nh = sum(1 for t in d.tracks[track] if d.task[t]["headline"])
-            note = (f"{nh} of {len(d.tracks[track])} in the headline" if track != "recall"
-                    else "Beside the headline")
-            cards = "".join(self.task_card(t) for t in d.tracks[track])
-            groups.append(f"""<div class="tgroup">
-<div class="tgroup-h"><h3>{TRACK_TITLE[track]}</h3><p class="small muted">{note}</p></div>
-<div class="tgrid">{cards}</div>
-</div>""")
-        lede = (f"{len(d.tasks)} tasks in {word(len(d.tracks))} tracks. Each page shows the ask, the scoring rule, the "
-                f"no-model floor and sample items from the dev split.")
-        return f"""<section class="sec" id="tasks" aria-labelledby="h-tasks">
-<div class="wrap">
-{self.head("Tasks", "Task explorer", esc(lede), "h-tasks")}
-<div class="tgroups">{"".join(groups)}</div>
-<p class="more"><a class="btn btn-quiet" href="/tasks/">Open the explorer{ICON_ARROW_R}</a></p>
-</div>
+        ts = d.tracks[tr]
+        head = [t for t in ts if d.task[t]["headline"]]
+        beside = [t for t in ts if not d.task[t]["headline"]]
+        if not head:
+            note = "Reported beside the headline."
+        elif not beside:
+            note = ("Both tasks count" if len(ts) == 2 else f"All {word(len(ts))} tasks count") + " toward the headline."
+        else:
+            note = (f"{word(len(head)).capitalize()} of {word(len(ts))} tasks count toward the headline; the other "
+                    f"{word(len(beside))} are reported beside it, against their floors.")
+        if head and beside:
+            lists = (f'<span class="sub">In the headline</span><div class="lst go">{"".join(self.task_row(t, full) for t in head)}</div>'
+                     f'<span class="sub">Beside the headline</span><div class="lst go">{"".join(self.task_row(t, full) for t in beside)}</div>')
+        else:
+            lists = f'<div class="lst go">{"".join(self.task_row(t, full) for t in ts)}</div>'
+        hid = f"h-{prefix}{tr}"
+        return f"""<section class="card s6 rv t-{tr}" id="{prefix}{tr}" data-track="{tr}" aria-labelledby="{hid}">
+<div class="thd">{two(TRACK_TITLE[tr] + ".", esc(TRACK_DEF[tr]), hid, cls="sm")}<span class="ic t-{tr}">{icon(TRACK_ICON[tr], draw=True)}</span></div>
+<p class="note">{note}</p>
+<div class="tlist">{lists}</div>
 </section>"""
 
-    # dot plot: one HTML row per choice task, an SVG track in percent units so text never scales
-    def dotplot(self):
-        d = self.d
-        rows = []
-        tasks = [t for t in d.tasks if d.task[t]["chance"] is not None]
-        grid = "".join(f'<line class="g" x1="{p}%" x2="{p}%" y1="0" y2="100%"/>' for p in (0, 25, 50, 75, 100))
-        for t in tasks:
-            x = d.task[t]
-            b, bs = x["best"]
-            dots = []
-            for name in d.baselines:
-                e = d.summary["scores"][name].get(t)
-                if not e or name == b:
-                    continue
-                dots.append(f'<circle class="dot" cx="{e["score"] * 100:.2f}%" cy="50%" r="5"><title>{esc(name)} {score3(e["score"])}</title></circle>')
-            cls = "dot best flag" if x["flagged"] else "dot best"
-            dots.append(f'<circle class="{cls}" cx="{bs * 100:.2f}%" cy="50%" r="6"><title>{esc(b)} {score3(bs)}</title></circle>')
-            c = x["chance"]
-            tick = f'<line class="chance" x1="{c * 100:.2f}%" x2="{c * 100:.2f}%" y1="6%" y2="94%"><title>chance {chance_txt(c)}</title></line>'
-            flag = '<span class="pf">floor</span>' if x["flagged"] else ""
-            rows.append(f"""<li class="pr{' is-flag' if x['flagged'] else ''}">
-<a class="pr-id" href="/tasks/{t}/">{t}</a>
-<svg class="pr-svg" width="100%" height="32" aria-hidden="true" focusable="false">{grid}{tick}{"".join(dots)}</svg>
-<span class="pr-best"><span class="pr-v">{score3(bs)}</span> <span class="pr-n">{esc(b)}</span>{flag}</span>
-<span class="sr-only">Chance {chance_txt(c)}. Best baseline {esc(b)} {score3(bs)}{", a floor" if x["flagged"] else ""}.</span>
-</li>""")
-        axis = "".join(f'<text class="ax" x="{p}%" y="12" text-anchor="{"start" if p == 0 else "end" if p == 100 else "middle"}">{v}</text>'
-                       for p, v in ((0, "0"), (25, "0.25"), (50, "0.5"), (75, "0.75"), (100, "1")))
-        return f"""<figure class="plot" role="group" aria-labelledby="plot-cap">
-<ul class="plot-rows">{"".join(rows)}</ul>
-<div class="plot-axis"><span></span><svg width="100%" height="18" aria-hidden="true" focusable="false">{axis}</svg><span></span></div>
-<figcaption id="plot-cap"><span class="lg"><i class="lg-dot"></i>baseline score</span><span class="lg"><i class="lg-dot lg-best"></i>best baseline</span><span class="lg"><i class="lg-dot lg-flag"></i>best baseline more than {d.margin} above chance: a floor</span><span class="lg"><i class="lg-tick"></i>chance</span></figcaption>
-</figure>"""
+    def ticks(self):
+        return '<div class="ticks"><span>0</span><span>0.25</span><span>0.5</span><span>0.75</span><span>1</span></div>'
 
-    def baseline_table(self, caption=True):
+    def baseline_row(self, t):
         d = self.d
-        rows = []
-        for t in d.tasks:
-            x = d.task[t]
-            b, bs = x["best"]
-            flag = '<span class="flag-mk" aria-hidden="true"></span>floor' if x["flagged"] else ""
-            rows.append(f'<tr{FLAG_CLS if x["flagged"] else ""}><th scope="row"><a href="/tasks/{t}/">{t}</a></th>'
-                        f'<td class="num">{chance_txt(x["chance"])}</td><td>{esc(b)}</td><td class="num">{score3(bs)}</td><td>{flag}</td></tr>')
-        return f"""<p class="tcap" aria-hidden="true">Best no-model baseline per task, on the dev split</p>
-<div class="tablewrap" tabindex="0" role="region" aria-label="Best no-model baseline per task, scrollable"><table class="data">
-<caption class="sr-only">Best no-model baseline per task, on the dev split</caption>
-<thead><tr><th scope="col">Task</th><th scope="col" class="num">Chance</th><th scope="col">Best baseline</th><th scope="col" class="num">Score</th><th scope="col">Flag</th></tr></thead>
-<tbody>{"".join(rows)}</tbody></table></div>"""
+        x = d.task[t]
+        b, bs = x["best"]
+        scores = sorted(((n, d.summary["scores"][n][t]["score"]) for n in d.baselines if d.summary["scores"][n].get(t)),
+                        key=lambda p: (-p[1], d.baselines.index(p[0])))
+        dots = "".join(f'<i class="dot s {self.v(v=s * 100)}"></i>' for n, s in scores if n != b)
+        tick = f'<i class="tick {self.v(v=x["chance"] * 100)}"></i>' if x["chance"] is not None else ""
+        fl = " f" if x["flagged"] else ""
+        best = f'<i class="dot b{fl} {self.v(v=bs * 100)}"></i>'
+        small = '<small class="f">floor</small>' if x["flagged"] else f"<small>{chance_lbl(x['chance'])}</small>"
+        det = "".join(f'<div class="mt{" on" if n == b else ""}"><span>{esc(n)}</span><span class="trk">'
+                      f'<i class="dot {"b" + fl if n == b else "s"} {self.v(v=s * 100)}"></i></span><b>{score3(s)}</b><span></span></div>'
+                      for n, s in scores)
+        ch = ("An open answer: no chance level, so the flag is a best rule above 0." if x["chance"] is None
+              else f"Chance {chance_txt(x['chance'])}.")
+        prov = f'<p class="prov">{ch} The best rule, {esc(b)}: {esc(BASELINE_NOTES[b])}.</p>'
+        return f"""<div class="row">
+<button class="rh nr" type="button" aria-expanded="false"><span class="nm">{esc(x["name"])}<small><code>{t}</code> · best: {esc(b)}</small></span><span class="trk" aria-hidden="true">{dots}{tick}{best}</span><span class="sc">{score3(bs)}{small}</span>{icon("chevron-down", "chev")}</button>
+<div class="det"><div class="dg">{det}{prov}</div></div>
+</div>"""
 
     def sec_baselines(self):
         d = self.d
         best = d.best_headline
         flagged = [t for t in d.tasks if d.task[t]["flagged"]]
-        lede = (f"{len(d.baselines)} surface rules answer the dev items with no knowledge of the Thirukkural: random, always A, "
-                f"the longest or shortest choice, letter overlap with the prompt, agreement with the other choices, copying "
-                f"the prompt. Their scores are the floors a model is read against.")
-        fl_txt = ", ".join(f"<code>{t}</code>" for t in flagged)
-        return f"""<section class="sec" id="baselines" aria-labelledby="h-baselines">
-<div class="wrap grid">
-<header class="sec-head c5">
-{self.head("Floors", "Baselines without a model", esc(lede), "h-baselines")}
-<p class="callout">{len(flagged)} tasks have a floor more than {d.margin} above chance (above 0 for open tasks): {fl_txt}. A model score on these is read against the floor.</p>
-</header>
-<div class="c7">{self.dotplot()}</div>
+        rows = []
+        for tr in DISPLAY_TRACKS:
+            rows.append(f'<p class="grp t-{tr}"><i></i>{TRACK_TITLE[tr]}</p>')
+            rows += [self.baseline_row(t) for t in d.tracks[tr]]
+        fl_txt = and_list([f"<code>{t}</code>" for t in flagged])
+        lede = (f"{len(d.baselines)} surface rules answer the dev items with no knowledge of the Thirukkural. "
+                f"Their scores are the floors a model is read against.")
+        return f"""<section class="card rv" id="baselines" aria-labelledby="h-baselines">
+<div class="split">
+{two("Baselines without a model.", esc(lede), "h-baselines", cls="sm")}
+<div class="prose">
+<p>The rules: random, always A, the longest or shortest choice, letter overlap with the prompt, agreement with the other choices, copying the prompt.</p>
+<p>{word(len(flagged)).capitalize()} tasks have a floor more than {d.margin} above chance (above 0 for open tasks): {fl_txt}. A model's score on these is read against the floor.</p>
+<p>Best no-model headline: <b class="num">{score3(d.base[best]["headline"])}</b>, from the <code>{esc(best)}</code> rule. No rule that knows no Thirukkural scores higher. <a href="{esc(d.blob("results/baselines/README.md"))}">Full table with intervals</a>.</p>
 </div>
-<div class="wrap tail">
-{self.baseline_table()}
-<p class="headline-line">Best no-model headline: <strong class="num">{score3(d.base[best]["headline"])}</strong>, from the <code>{esc(best)}</code> rule ({esc(BASELINE_NOTES[best])}). No rule that knows no Thirukkural scores higher. <a href="{esc(d.blob("results/baselines/README.md"))}">Full table with intervals</a>.</p>
 </div>
+<div class="win" role="group" aria-labelledby="bl-cap">
+<div class="wbar"><span class="wt" id="bl-cap">Best no-model score per task</span><span class="sp"></span><span>dev split, 0 to 1</span></div>
+<div class="axis nr" aria-hidden="true"><span>Task</span>{self.ticks()}<span class="r">Best</span><span></span></div>
+{chr(10).join(rows)}
+</div>
+<div class="lgd"><span><i class="s"></i>a rule</span><span><i class="b"></i>the best rule</span><span><i class="f"></i>best rule more than {d.margin} above chance: a floor</span><span><i class="tk"></i>chance</span></div>
 </section>"""
 
-    def lb_table(self, limit=None):
+    # ---- the leaderboard window: models, then the no-model reference rules
+    def lb_window(self, top=None, rtop=None):
         d = self.d
-        head = ('<thead><tr><th scope="col">Model</th><th scope="col">Version</th><th scope="col" class="num">Headline (95% interval)</th>'
-                '<th scope="col" class="num">Text</th><th scope="col" class="num">Meaning</th><th scope="col" class="num">Metre</th></tr></thead>')
-        rows = []
+        cats = [("Headline", None)] + [(TRACK_TITLE[k], None) for k in kuralbench.HEADLINE_TRACKS]
+        seg = self.seg(cats, id="cat", cls="cats wash", label="Rank by", current=0)
+        keys = ["headline"] + list(kuralbench.HEADLINE_TRACKS)
 
-        def ci(c):
-            return f' <span class="muted ci">({score3(c[0])} to {score3(c[1])})</span>' if c else ""
+        def span(lo, hi, v):
+            return self.v(v=v * 100, l=lo * 100, w=(hi - lo) * 100) if lo is not None else self.v(v=v * 100)
 
-        def cells(h, ci_, tracks):
-            return (f'<td class="num">{score3(h)}{ci(ci_)}</td>'
-                    + "".join(f'<td class="num">{score3(tracks[k])}</td>' for k in kuralbench.HEADLINE_TRACKS))
-        for m in d.models:
-            rows.append(f'<tr><th scope="row">{esc(m["model"])}</th><td>{esc(m["version"])}</td>'
-                        + cells(m["headline"], m["ci"], m["tracks"]) + "</tr>")
-        ref = sorted(d.baselines, key=lambda b: -d.base[b]["headline"])
-        shown = ref if limit is None else ref[:limit]
-        rows.append('<tr class="grp"><th scope="colgroup" colspan="6"><span class="grp-t">No-model reference rules (know no Thirukkural)</span></th></tr>')
-        for b in shown:
+        def row(rid, name, sub, h, ci, tracks, tci, rank, hidden, prov, m=None):
+            ref = m is None
+            lo, hi = ci if ci else (None, None)
+            mts = []
+            for k in kuralbench.HEADLINE_TRACKS:
+                c = tci.get(k)
+                interval = f"<small>{score3(c[0])} to {score3(c[1])}</small>" if c else ""
+                mts.append(f'<div class="mt t-{k}"><span><i></i>{TRACK_TITLE[k]}</span><span class="trk {span(c[0] if c else None, c[1] if c else None, tracks[k])}">'
+                           f'<i class="ci"></i><i class="fill"></i></span><b>{score3(tracks[k])}{interval}</b><span></span></div>')
+            tv = "".join(f'<span class="tv tv{j + 1}">{score3(tracks[k])}</span>' for j, k in enumerate(kuralbench.HEADLINE_TRACKS))
+            cls = "row " + (self.hue(m) if m else "m-x") + (" lead" if rank == 1 and not ref else "") + (" ref" if ref else "")
+            rk = f"{rank:02d}" if not ref else ""
+            interval = f"{score3(lo)} to {score3(hi)}" if ci else ""
+            return (f'<div class="{cls}" data-id="{esc(rid)}"{" hidden" if hidden else ""}>'
+                    f'<button class="rh" type="button" aria-expanded="false"><span class="rk">{rk}</span>'
+                    f'<span class="nm"><span class="nh">{self.mark(m)}<span>{name}</span></span><small>{sub}</small></span>'
+                    f'<span class="trk {span(lo, hi, h)}" aria-hidden="true"><i class="ci"></i><i class="fill"></i></span>{tv}'
+                    f'<span class="sc"><span class="v">{score3(h)}</span><small>{interval}</small></span>{icon("chevron-down", "chev")}</button>'
+                    f'<div class="det"><div class="dg">{"".join(mts)}{prov}</div></div></div>')
+
+        js = {"top": top or len(d.models), "rtop": rtop or len(d.baselines), "m": [], "r": []}
+        models = []
+        for i, m in enumerate(d.models):
+            sub = f"{esc(m['route'])} · v{esc(m['version'])}" if m["route"] else f"v{esc(m['version'])}"
+            prov_bits = [x for x in (m["settings"], m["sampling"]) if x]
+            if m["responses"]:
+                prov_bits.append(f"{fmt(m['responses'])} responses")
+            if m["refusals"]:
+                prov_bits.append(f"{fmt(m['refusals'])} refusal{'' if m['refusals'] == 1 else 's'}")
+            prov = f'<p class="prov">{"".join(f"<span>{esc(x)}</span>" for x in prov_bits)}</p>' if prov_bits else ""
+            models.append(row(m["id"], esc(m["model"]), sub, m["headline"], m["ci"], m["tracks"], m["tci"], i + 1,
+                              top is not None and i >= top, prov, m=m))
+            vals = [m["headline"]] + [m["tracks"][k] for k in kuralbench.HEADLINE_TRACKS]
+            cis = [m["ci"]] + [m["tci"].get(k) for k in kuralbench.HEADLINE_TRACKS]
+            js["m"].append({"id": m["id"], "v": [round(x, 6) for x in vals], "lo": [round(c[0], 6) if c else None for c in cis],
+                            "hi": [round(c[1], 6) if c else None for c in cis]})
+        refs = []
+        ref_order = sorted(d.baselines, key=lambda b: -d.base[b]["headline"])
+        for i, b in enumerate(ref_order):
             x = d.base[b]
-            rows.append(f'<tr class="ref"><th scope="row"><code>{esc(b)}</code></th><td></td>'
-                        + cells(x["headline"], x["ci"], x["tracks"]) + "</tr>")
-        cap = "Headline and track scores on the dev split"
-        note = ""
-        if len(shown) < len(ref):
-            note = f'<p class="small muted tnote">The top {len(shown)} of {len(ref)} reference rules. All of them are on the leaderboard page.</p>'
-        return (f'<p class="tcap" aria-hidden="true">{cap}</p>'
-                f'<div class="tablewrap" tabindex="0" role="region" aria-label="{cap}, scrollable"><table class="data lb">'
-                f'<caption class="sr-only">{cap}</caption>{head}<tbody>{"".join(rows)}</tbody></table></div>{note}')
-
-    def lb_state(self):
-        d = self.d
-        if d.models:
-            return ""
-        return (f'<p class="state"><strong>No model has been scored yet.</strong> '
-                f'<a href="{esc(d.results_form)}">How to submit a result</a>.</p>')
-
-    def sec_leaderboard(self):
-        d = self.d
-        lede = ("The headline is the mean of Text, Meaning and Metre, each over its headline tasks only. "
-                "Reference rows show what rules that know no Thirukkural score.")
-        return f"""<section class="sec" id="leaderboard" aria-labelledby="h-lb">
-<div class="wrap">
-{self.head("Results", "Leaderboard", esc(lede), "h-lb")}
-{self.lb_state()}
-{self.lb_table(3)}
-<p class="more"><a class="btn btn-quiet" href="/leaderboard/">Open the leaderboard{ICON_ARROW_R}</a></p>
+            prov = f'<p class="prov"><span>{esc(BASELINE_NOTES[b])}</span></p>'
+            refs.append(row("b:" + b, f"<code>{esc(b)}</code>", "no model", x["headline"], x["ci"], x["tracks"], {}, i + 1,
+                            rtop is not None and i >= rtop, prov))
+            vals = [x["headline"]] + [x["tracks"][k] for k in kuralbench.HEADLINE_TRACKS]
+            js["r"].append({"id": "b:" + b, "v": [round(v, 6) for v in vals],
+                            "lo": [round(x["ci"][0], 6)] + [None] * 3, "hi": [round(x["ci"][1], 6)] + [None] * 3})
+        if not d.models:
+            body = (f'<p class="empty"><b>No model has been scored yet.</b> <a href="{esc(d.results_form)}">How to submit a result</a>.</p>')
+        else:
+            body = f'<div class="rows" id="rows">{"".join(models)}</div>'
+        more = ""
+        if rtop is not None and rtop < len(ref_order):
+            more = f'<p class="note">The top {word(rtop)} of {len(ref_order)} reference rules. All of them are on the <a href="/leaderboard/">leaderboard page</a>.</p>'
+        return f"""<div class="win lbw" data-cat="{keys[0]}" role="group" aria-labelledby="lb-cap">
+<div class="wbar"><span class="wt" id="lb-cap">Dev split, v{esc(d.version)}</span><span class="sp"></span>{seg}</div>
+<div class="axis" aria-hidden="true"><span>#</span><span>Model</span>{self.ticks()}{"".join(f'<span class="tv tv{j + 1}">{TRACK_TITLE[k]}</span>' for j, k in enumerate(kuralbench.HEADLINE_TRACKS))}<span class="r">Score</span><span></span></div>
+{body}
+<p class="grp">No-model reference rules: they know no Thirukkural</p>
+<div class="rows" id="refs">{"".join(refs)}</div>
 </div>
+{more}
+<script type="application/json" id="lbdata">{dumps_json(js)}</script>"""
+
+    # ---- a model's maker mark (one symbol per maker, drawn from the page's sprite) and its hue
+    def mk_sprite(self):
+        makers = sorted({model_style(m["id"])[0] for m in self.d.models} - {None})
+        return ('<svg class="sprite" aria-hidden="true" focusable="false">'
+                + "".join(f'<symbol id="mk-{k}" viewBox="0 0 24 24"><path d="{MARKS[k][0]}"/></symbol>' for k in makers) + "</svg>")
+
+    @staticmethod
+    def mark(m):
+        maker = model_style(m["id"])[0] if m else None
+        if not maker:
+            return '<i class="mk mk-x" aria-hidden="true"></i>'
+        return f'<svg class="mk mk-{maker}" aria-hidden="true" focusable="false"><use href="#mk-{maker}"/></svg>'
+
+    @staticmethod
+    def hue(m):
+        return "m-" + (model_style(m["id"])[1] or "x")
+
+    def story(self):
+        """What the scores say, from the scores: who leads, how many get the meaning, who alone holds the metre."""
+        ms = self.d.models
+        n9 = sum(m["tracks"]["meaning"] >= .9 for m in ms)
+        hold = [m for m in ms if m["tracks"]["metre"] >= .5]
+        most = n9 * 2 > len(ms)
+        easier = all(m["tracks"]["meaning"] > m["tracks"]["metre"] for m in ms)
+        return {"n9": n9, "hold": hold[0] if len(hold) == 1 else None, "most": most, "easier": easier}
+
+    def story_sentence(self):
+        ms, st = self.d.models, self.story()
+        parts = []
+        if st["most"]:
+            parts.append("most models get what a kural means")
+        if st["hold"]:
+            parts.append(f"only {esc(st['hold']['short'])} can hold its metre")
+        tail = "; ".join(parts)
+        return (tail[:1].upper() + tail[1:] + ".") if tail else f"{len(ms)} models, scored by the same rules."
+
+    def findings(self):
+        """Two panels: the headline per model with the best no-model rule as the last bar, then every model by its Meaning
+        score (across) and Metre score (up), with the best no-model Metre score dashed. A tap follows a model in both."""
+        d, ms, st = self.d, self.d.models, self.story()
+        best = d.best_headline
+        bh = d.base[best]["headline"]
+        lead = ms[0]
+        rule = {k: max(d.base[b]["tracks"][k] for b in d.baselines) for k in ("meaning", "metre")}
+        clear = all(m["headline"] > bh for m in ms)
+        t1 = (f"{esc(lead['short'])} leads, and every model clears {'guessing' if best == 'random' else 'every no-model rule'}" if clear
+              else f"{esc(lead['short'])} leads; {sum(m['headline'] > bh for m in ms)} of {len(ms)} clear the no-model rules")
+        bars = "".join(
+            f'<button type="button" class="hb-r fm {self.hue(m)}" data-m="{esc(m["id"])}" aria-pressed="false" '
+            f'aria-label="{esc(m["model"])}, headline {score3(m["headline"])}">'
+            f'<span class="hb-n">{self.mark(m)}<span>{esc(m["short"])}</span></span>'
+            f'<span class="hb-t"><i class="{self.v(v=m["headline"] * 100, i=i)}"></i></span><b>{score3(m["headline"])}</b></button>'
+            for i, m in enumerate(ms))
+        bars += (f'<div class="hb-r hb-rule"><span class="hb-n">No model</span>'
+                 f'<span class="hb-t"><i class="{self.v(v=bh * 100, i=len(ms))}"></i></span><b>{score3(bh)}</b></div>')
+        # the x axis starts at the lowest tenth any model reaches on Meaning, so the cluster near 1 spreads out
+        x0 = min(0.5, math.floor(min(m["tracks"]["meaning"] for m in ms) * 10) / 10)
+        sx = lambda v: (v - x0) / (1 - x0) * 100  # noqa: E731
+        sy = lambda v: (1 - v) * 100  # noqa: E731
+        lbl = lambda v: "1" if v == 1 else "0" if v == 0 else f"{v:g}".lstrip("0")  # noqa: E731
+        xt = [round(x0 + i / 10, 1) for i in range(round((1 - x0) * 10) + 1)]
+        others = [m for m in ms if m is not st["hold"]]
+        cap = math.ceil(max(m["tracks"]["metre"] for m in others) * 10) / 10 if others else 1
+        if st["hold"]:
+            h = esc(st["hold"]["short"])
+            t2 = (f"Meaning comes easier than metre. Only {h} holds the metre." if st["easier"] else f"Only {h} holds the metre.")
+            s2 = (f"Each model by its Meaning score (across) and Metre score (up). {st['n9']} of {len(ms)} score .9 or more on Meaning; "
+                  f"on Metre, every model but {h} stays under {lbl(cap)}.")
+        else:
+            t2 = "Meaning comes easier than metre." if st["easier"] else "Meaning against metre."
+            s2 = "Each model by its Meaning score (across) and Metre score (up)."
+        plot = "".join(f'<span class="xy-gx {self.v(x=sx(v))}"></span>' for v in xt)
+        plot += f'<span class="xy-gy {self.v(y=50)}"></span>'
+        plot += f'<span class="xy-rl {self.v(y=sy(rule["metre"]))}"><em><span>No-model rule,</span> <span>Metre {score3(rule["metre"])}</span></em></span>'
+        plot += "".join(
+            f'<button type="button" class="xy-d fm {self.hue(m)} {self.v(x=sx(m["tracks"]["meaning"]), y=sy(m["tracks"]["metre"]), i=i)}" '
+            f'data-m="{esc(m["id"])}" aria-pressed="false" aria-label="{esc(m["model"])}: Meaning {score3(m["tracks"]["meaning"])}, '
+            f'Metre {score3(m["tracks"]["metre"])}"><em>{score3(m["tracks"]["meaning"])} · {score3(m["tracks"]["metre"])}</em></button>'
+            for i, m in enumerate(ms))
+        plot += "".join(
+            f'<span class="xy-l" data-m="{esc(m["id"])}" data-x="{sx(m["tracks"]["meaning"]):.3f}" data-y="{sy(m["tracks"]["metre"]):.3f}" '
+            f'aria-hidden="true">{esc(m["short"])}</span>' for m in ms)
+        ytk = "".join(f'<span class="{self.v(y=sy(v))}">{lbl(v)}</span>' for v in (1, 0.5, 0))
+        xtk = "".join(f'<span class="{self.v(x=sx(v))}">{lbl(v)}</span>' for v in xt)
+        lg = "".join(f'<span class="{self.hue(m)}"><i></i>{esc(m["short"])}</span>' for m in ms)
+        left = f", left of this axis" if rule["meaning"] < x0 else ""
+        return f"""<div class="fnd flw">
+<div class="fp"><h3 class="fpt"><b>{t1}</b><span>Headline score, 0 to 1. The last bar is the best rule that answers without a model.</span></h3>
+<div class="hb" role="group" aria-label="Headline per model">{bars}</div></div>
+<div class="fp"><h3 class="fpt"><b>{t2}</b><span>{s2}</span></h3>
+<div class="xy" role="group" aria-label="Meaning and Metre per model"><span class="xy-yt" aria-hidden="true">Metre</span>
+<div class="xy-y" aria-hidden="true">{ytk}</div><div class="xy-p">{plot}</div>
+<div class="xy-x" aria-hidden="true">{xtk}</div><div class="xy-ax" aria-hidden="true">Meaning</div><div class="xy-lg" aria-hidden="true">{lg}</div></div></div>
+<p class="fcap">KuralBench v{esc(d.version)}, public dev split, one run per model. The headline is the mean of the Text, Meaning and Metre track scores. The best no-model rule scores {score3(rule["meaning"])} on Meaning{left}. Hover or tap a model to follow it.</p>
+</div>"""
+
+    def task_map(self):
+        """Every model on every task: the colour is the track, its depth the score. Headline tasks first, then the tasks
+        reported beside it; the last row is the best no-model score on each task."""
+        d, ms = self.d, self.d.models
+        head = [t for tr in DISPLAY_TRACKS for t in d.tracks[tr] if t in d.headline_tasks]
+        side = [t for tr in DISPLAY_TRACKS for t in d.tracks[tr] if t not in d.headline_tasks]
+
+        def runs(ts):
+            out = []
+            for t in ts:
+                tr = d.task[t]["track"]
+                if out and out[-1][0] == tr:
+                    out[-1][1] += 1
+                else:
+                    out.append([tr, 1])
+            return out
+
+        gp = '<th class="gp" aria-hidden="true"></th>'
+        r1 = (f'<tr class="hm-g"><th></th><th colspan="{len(head)}" scope="colgroup">In the headline</th>{gp}'
+              f'<th colspan="{len(side)}" scope="colgroup">Beside it</th></tr>')
+        r2 = '<tr class="hm-t"><th></th>' + "".join(
+            f'<th class="t-{tr}" colspan="{n}" scope="colgroup"><i></i>{TRACK_TITLE[tr]}</th>' for tr, n in runs(head)) + gp + "".join(
+            f'<th class="t-{tr}" colspan="{n}" scope="colgroup"><i></i>{TRACK_TITLE[tr]}</th>' for tr, n in runs(side)) + "</tr>"
+        r3 = ('<tr class="hm-k"><th><span class="hm-sr">Model</span></th>'
+              + "".join(f'<th scope="col"><a href="/tasks/{t}/">{esc(t).replace("_", "_<wbr>")}</a></th>' for t in head) + gp
+              + "".join(f'<th scope="col"><a href="/tasks/{t}/">{esc(t).replace("_", "_<wbr>")}</a></th>' for t in side) + "</tr>")
+
+        def cell(m, t):
+            v = m["tasks"][t]
+            fb = d.task[t]["best"]
+            low = bool(fb) and fb[1] > 0 and v <= fb[1]
+            ci = m["taski"].get(t)
+            tip = f"{m['short']}, {t}: {score3(v)}" + (f" ({score3(ci[0])} to {score3(ci[1])})" if ci else "") + (
+                f"; at or under the no-model floor {score3(fb[1])}" if low else "")
+            txt = num2(v)
+            return f'<td class="c t-{d.task[t]["track"]} {self.v(v=v * 100)}{" fl" if low else ""}" title="{esc(tip)}">{txt}</td>'
+
+        body = "".join(
+            f'<tr class="fm" data-m="{esc(m["id"])}"><th scope="row" class="rn {self.hue(m)}">{self.mark(m)}<span>{esc(m["short"])}</span></th>'
+            + "".join(cell(m, t) for t in head) + '<td class="gp"></td>' + "".join(cell(m, t) for t in side) + "</tr>" for m in ms)
+
+        def rcell(t):
+            fb = d.task[t]["best"]
+            v = fb[1] if fb else 0.0
+            tip = f"Best no-model rule on {t}: " + (f"{fb[0]}, {score3(v)}" if fb else "none")
+            return f'<td class="c {self.v(v=v * 100)}" title="{esc(tip)}">{num2(v)}</td>'
+        body += ('<tr class="hm-rule"><th scope="row" class="rn"><i class="mk mk-x" aria-hidden="true"></i><span>No model</span></th>'
+                 + "".join(rcell(t) for t in head) + '<td class="gp"></td>' + "".join(rcell(t) for t in side) + "</tr>")
+        return f"""<div class="win hmw flw">
+<div class="wbar"><span class="wt" id="hm-cap">Score per task, dev split v{esc(d.version)}</span><span class="sp"></span><span>0 to 1</span></div>
+<div class="hm-s"><table class="hm" aria-labelledby="hm-cap"><thead>{r1}{r2}{r3}</thead><tbody>{body}</tbody></table></div>
+</div>
+<div class="lgd"><span><i class="hm-k1"></i>Colour: the track. Depth: the score.</span><span><i class="f"></i>At or under the best no-model score on that task</span></div>"""
+
+    def podium(self):
+        d, ms = self.d, self.d.models
+        best = d.best_headline
+        rows = "".join(f'<div class="{self.hue(m)}"><b>{score3(m["headline"])}</b><span class="pd">{self.mark(m)}{esc(m["short"])}</span></div>'
+                       for m in ms[:3])
+        return f"""<section class="card s4 hero dk ub" aria-labelledby="h-lbk">
+<span class="ic">{icon("trophy", draw=True)}</span>
+<h2 class="sh" id="h-lbk">Top three, v{esc(d.version)}</h2>
+<div class="kf pod">{rows}</div>
+<p class="kfn">{len(ms)} models scored. The best no-model rule, {esc(best)}, scores {score3(d.base[best]["headline"])}.</p>
+</section>"""
+
+    def lead_sentence(self):
+        d = self.d
+        if not d.models:
+            return "No model has been scored yet. The reference rows show what rules that know no Thirukkural score."
+        m = d.models[0]
+        return (f"{esc(m['model'])} leads at {score3(m['headline'])} on the dev split, of {len(d.models)} models scored. "
+                f"The reference rows show what rules that know no Thirukkural score.")
+
+    def sec_results(self):
+        d = self.d
+        if not d.models:
+            return f"""<section class="card rv" id="results" aria-labelledby="h-results">
+{two("Results.", self.lead_sentence(), "h-results", cls="sm")}
+{self.lb_window(top=5, rtop=3)}
+<div class="foot end"><a class="cap glass hov press" href="/leaderboard/">Full leaderboard{icon("arrow-right")}</a></div>
+</section>"""
+        lead = d.models[0]
+        return f"""<section class="card rv" id="results" aria-labelledby="h-results">
+{self.mk_sprite()}
+{two("Results.", f"{esc(lead['short'])} leads. " + self.story_sentence(), "h-results", cls="sm")}
+{self.findings()}
+<div class="foot end"><a class="cap glass hov press" href="/leaderboard/">Every model and every task{icon("arrow-right")}</a></div>
 </section>"""
 
     def install_text(self):
@@ -814,46 +1172,49 @@ class Site:
         return {"inspect": reflow(insp), "cli": reflow(cli), "lm": reflow(need + "\n" + lm), "cli_raw": cli}
 
     def sec_run(self):
-        d = self.d
         b = self.run_blocks()
-        tabs = [("cli", "Command line", b["cli"]), ("inspect", "Inspect", b["inspect"]),
-                ("lm", "lm-evaluation-harness", b["lm"])]
-        tl = "".join(f'<button role="tab" id="tab-{k}" aria-controls="panel-{k}" aria-selected="{"true" if i == 0 else "false"}" '
-                     f'tabindex="{0 if i == 0 else -1}" type="button">{esc(n)}</button>' for i, (k, n, _) in enumerate(tabs))
-        panels = "".join(f'<div role="tabpanel" id="panel-{k}" aria-labelledby="tab-{k}"{"" if i == 0 else " hidden"} tabindex="0">'
-                         f'{self.code(txt, n + " commands", "c-" + k)}</div>' for i, (k, n, txt) in enumerate(tabs))
-        lede = ("Install the package, export the prompts, run your model, score the predictions file. "
-                "Python 3.10 or later; the runtime needs no packages.")
-        return f"""<section class="sec" id="run" aria-labelledby="h-run">
-<div class="wrap grid">
-<header class="sec-head c5">
-{self.head("Use", "Run it", esc(lede), "h-run")}
-<p class="small muted">The package reads <code>source/</code> and <code>data/</code> from the checkout, so use an editable install. <code>kuralbench score --table</code> prints a table instead of JSON.</p>
-</header>
-<div class="c7 tabs" data-tabs>
-<div class="tablist" role="tablist" aria-label="Ways to run KuralBench">{tl}</div>
-{panels}
-</div>
-</div>
+        tabs = [("Install", "install", reflow(self.install_text())), ("CLI", "cli", b["cli"]), ("Inspect", "inspect", b["inspect"]),
+                ("lm-eval", "lm", b["lm"])]
+        seg = self.seg([(n, None) for n, _, _ in tabs], id="runs", cls="runs wash", label="Ways to run KuralBench", current=0,
+                       tabs=True, controls=[f"p-{k}" for _, k, _ in tabs])
+        pres = "".join(f'<pre id="p-{k}" role="tabpanel" aria-labelledby="runs-t{i}" tabindex="0"{"" if i == 0 else " hidden"}><code>{esc(txt)}</code></pre>'
+                       for i, (_, k, txt) in enumerate(tabs))
+        return f"""<section class="card s7 rv" id="run" aria-labelledby="h-run">
+{two("Run it.", "Install the package, export the prompts, run your model, score the predictions file.", "h-run", cls="sm")}
+<p class="note">Python {self._py_req()}; the runtime needs no packages. The package reads <code>source/</code> and <code>data/</code> from the checkout, so use an editable install. <code>kuralbench score --table</code> prints a table instead of JSON.</p>
+<div class="cbox"><div class="code"><div class="ct">{seg}<button class="circ s36 press" type="button" data-copy-pane data-msg="Commands copied" aria-label="Copy the commands">{copy_glyph()}</button></div>{pres}</div></div>
 </section>"""
 
-    def sec_downloads(self):
+    def sec_canary(self):
+        return f"""<section class="card s5 dk rv" id="canary" aria-labelledby="h-canary">
+<span class="ic">{icon("shield-alert", draw=True)}</span>
+{two("Keep it out of training data.", "Every public dev item carries this canary string. Filter on it when you build a corpus. The test split is never published.", "h-canary", cls="sm")}
+<div class="cbox"><div class="code"><div class="ct">Canary string<button class="circ s36 press" type="button" data-copy="canary-t" data-msg="Canary copied" aria-label="Copy the canary string">{copy_glyph()}</button></div><pre id="canary-t" tabindex="0"><code>{esc(kuralbench.CANARY)}</code></pre></div></div>
+</section>"""
+
+    def sec_files(self):
         d = self.d
-        dev = "".join(f'<li><a href="{esc(d.blob(f"data/dev/{t}.jsonl"))}">{t}.jsonl</a></li>' for t in d.tasks)
-        rows = [("GitHub repository", f'<a href="{esc(d.repo)}">{esc(d.repo)}</a>', "Code, items, scorers, results."),
-                ("Hugging Face dataset", f'<a href="{HF}">{HF}</a>', "The dev split with a dataset card."),
-                ("Croissant metadata", '<a href="/croissant.json">/croissant.json</a>', "Machine-readable dataset description."),
-                ("Dev split, per task", f'<ul class="inline-links">{dev}</ul>', "One JSONL file per task."),
-                ("Specification", f'<a href="/spec.md">/spec.md</a> · <a href="{esc(d.blob("docs/SPEC.md"))}">on GitHub</a>', "Items, scoring, headline, baselines."),
-                ("Changelog", f'<a href="{esc(d.blob("CHANGELOG.md"))}">CHANGELOG.md</a>', "What changed in each version."),
-                ("Source corpus", f'<a href="{DATASET_REPO}">{DATASET_REPO}</a>', "The verified Thirukkural dataset the items are built from.")]
-        dl = "".join(f'<div><dt>{n}</dt><dd>{v}<span class="small muted">{esc(note)}</span></dd></div>' for n, v, note in rows)
-        lede = "Everything is a plain file. The dev items are public and carry a canary string."
-        return f"""<section class="sec" id="downloads" aria-labelledby="h-dl">
-<div class="wrap grid">
-<header class="sec-head c5">{self.head("Files", "Downloads", esc(lede), "h-dl")}</header>
-<div class="c7"><dl class="links">{dl}</dl></div>
-</div>
+        rows = [(d.repo, brand("GitHub"), "GitHub repository", "Code, items, scorers and results.", "GitHub", True),
+                (HF, brand("Hugging Face"), "Hugging Face dataset", "The dev split with a dataset card.", "Hugging Face", True),
+                ("/croissant.json", icon("file-json"), "Croissant metadata", "A machine-readable description of the dataset.", "JSON", False),
+                ("/spec.md", icon("file-text"), "Specification", "Items, scoring, the headline and the baselines.", "Markdown", False),
+                (d.blob("CHANGELOG.md"), icon("scroll-text"), "Changelog", "What changed in each version.", "GitHub", True),
+                ("/CITATION.cff", icon("quote"), "Citation file", "CITATION.cff, for reference managers.", "CFF", False),
+                (DATASET_REPO, icon("database"), "Source corpus", "The verified Thirukkural dataset the items are built from.", "GitHub", True)]
+        a = "".join(f'<a class="drow" href="{esc(u)}"><span class="ic">{ic}</span><span><b>{n}</b><span class="d">{desc}</span></span>'
+                    f'<span class="k">{k}</span>{icon("arrow-up-right" if ext else "arrow-right")}</a>' for u, ic, n, desc, k, ext in rows)
+        return f"""<section class="card s6 rv" id="files" aria-labelledby="h-files">
+{two("Files.", "Everything is a plain file. The dev items are public and carry the canary.", "h-files", cls="sm")}
+<div class="stream">{a}</div>
+</section>"""
+
+    def sec_dev(self):
+        d = self.d
+        a = "".join(f'<a href="{esc(d.blob(f"data/dev/{t}.jsonl"))}"><code>{t}.jsonl</code><span class="k">{fmt(d.task[t]["n"])}</span>{icon("arrow-up-right")}</a>'
+                    for t in d.tasks)
+        return f"""<section class="card s6 rv" id="dev" aria-labelledby="h-dev">
+{two("The dev split.", f"One JSONL file per task, {fmt(d.total)} items in all, each file with its sha256 in the manifest.", "h-dev", cls="sm")}
+<div class="files">{a}</div>
 </section>"""
 
     def cite_texts(self):
@@ -866,20 +1227,18 @@ class Site:
 
     def sec_cite(self):
         bib, txt = self.cite_texts()
-        lede = "Cite the version you ran. The specification is the reference."
-        return f"""<section class="sec" id="cite" aria-labelledby="h-cite">
-<div class="wrap grid">
-<header class="sec-head c5">{self.head("Reference", "Cite", esc(lede), "h-cite")}</header>
-<div class="c7">
-{self.code(bib, "the BibTeX entry", "c-bib", "BibTeX")}
-{self.code(txt, "the plain-text citation", "c-txt", "Text")}
-</div>
+        ch = max(len(l) for l in bib.splitlines())
+        seg = self.seg([("BibTeX", None), ("Text", None)], id="fmt", cls="sm wash", label="Citation format", current=0, tabs=True,
+                       controls=["cite-0", "cite-1"])
+        return f"""<section class="card dk rv" id="cite" aria-labelledby="h-cite">
+<div class="split c">
+{two("Cite it.", "Cite the version you ran. The specification is the reference.", "h-cite", cls="sm")}
+<div class="code cit {self.v(ch=ch)}"><div class="ct">{seg}<button class="circ s36 press" type="button" data-copy-pane data-msg="Citation copied" aria-label="Copy the citation">{copy_glyph()}</button></div><pre id="cite-0" role="tabpanel" aria-labelledby="fmt-t0" tabindex="0"><code>{esc(bib)}</code></pre><pre id="cite-1" role="tabpanel" aria-labelledby="fmt-t1" tabindex="0" hidden><code>{esc(txt)}</code></pre></div>
 </div>
 </section>"""
 
     def faq(self):
         d = self.d
-        best = d.best_headline
         floors = {t: score3(d.task[t]["best"][1]) for t in d.overlap_tasks}
         ts = rn.text_status_counts()
         head_list = ", ".join(t for t in d.tasks if d.task[t]["headline"])
@@ -922,16 +1281,14 @@ class Site:
 
     def sec_faq(self):
         d = self.d
-        qa = self.faq()
         items = []
-        for q, a in qa:
+        for q, a in self.faq():
             a_html = esc(a).replace("the results form", f'<a href="{esc(d.results_form)}">the results form</a>')
-            items.append(f'<details class="qa"><summary><span>{esc(q)}</span>{ICON_CHEV}</summary><p>{a_html}</p></details>')
-        lede = "Short answers, taken from the specification and the README."
-        return f"""<section class="sec" id="faq" aria-labelledby="h-faq">
-<div class="wrap grid">
-<header class="sec-head c5">{self.head("Answers", "Questions", esc(lede), "h-faq")}</header>
-<div class="c7 faq">{"".join(items)}</div>
+            items.append(f'<details><summary><span>{esc(q)}</span>{icon("chevron-down", "chev")}</summary><p class="ans">{a_html}</p></details>')
+        return f"""<section class="card rv" id="faq" aria-labelledby="h-faq">
+<div class="split">
+{two("Questions.", "Short answers, taken from the specification and the README.", "h-faq", cls="sm")}
+<div class="qa">{"".join(items)}</div>
 </div>
 </section>"""
 
@@ -977,8 +1334,10 @@ class Site:
 
     def build_home(self):
         d = self.d
-        body = "\n".join([self.sec_hero(), self.sec_stats(), self.sec_measures(), self.sec_tasks(), self.sec_baselines(),
-                          self.sec_leaderboard(), self.sec_run(), self.sec_downloads(), self.sec_cite(), self.sec_faq()])
+        tracks = "\n".join(self.track_card(tr, "m-") for tr in DISPLAY_TRACKS)
+        body = "\n".join([self.sec_hero(), self.sec_kural(), self.sec_glance(), self.sec_measures(), tracks,
+                          self.sec_baselines(), self.sec_results(), self.sec_run(), self.sec_canary(), self.sec_files(),
+                          self.sec_dev(), self.sec_faq(), self.sec_cite()])
         title = "KuralBench: a rule-scored benchmark for the Thirukkural"
         desc = (f"A rule-scored benchmark for the Thirukkural: {fmt(d.total)} items in {len(d.tasks)} tasks on the exact text, "
                 f"the meaning and the metre of the {fmt(d.nkural)} kurals. {d.licence}.")
@@ -987,25 +1346,24 @@ class Site:
     # ---- tasks index and task pages
     def build_tasks_index(self):
         d = self.d
-        filt = "".join(f'<button type="button" class="chip" data-filter="{k}" aria-pressed="{"true" if k == "all" else "false"}">{v}</button>'
-                       for k, v in [("all", "All")] + [(tr, TRACK_TITLE[tr]) for tr in d.tracks])
-        groups = []
-        for track in d.tracks:
-            cards = "".join(self.task_card(t) for t in d.tracks[track])
-            nh = sum(1 for t in d.tracks[track] if d.task[t]["headline"])
-            note = f"{nh} of {len(d.tracks[track])} in the headline" if track != "recall" else "Beside the headline"
-            groups.append(f"""<section class="tgroup" data-track="{track}" aria-labelledby="g-{track}">
-<div class="tgroup-h"><h2 id="g-{track}">{TRACK_TITLE[track]}</h2><p class="small muted">{note}. {esc(TRACK_DEF[track])}</p></div>
-<div class="tgrid">{cards}</div>
-</section>""")
-        lede = (f"{len(d.tasks)} tasks in {word(len(d.tracks))} tracks, {fmt(d.total)} items in the dev split. Pick a task to see "
-                f"its ask, its scoring rule, its no-model floor and sample items.")
-        body = f"""<div class="page-head"><div class="wrap">
-<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/">KuralBench</a></li><li aria-current="page">Tasks</li></ol></nav>
-{self.head("Task explorer", "Tasks", esc(lede), "h-tasks", 1).replace('<h1 id="h-tasks">', '<h1 id="h-tasks">')}
-<div class="filters"><div class="seg" role="group" aria-label="Filter by track">{filt}</div></div>
-</div></div>
-<div class="wrap tasks-wrap">{"".join(groups)}</div>"""
+        flt = self.seg([("All", None, ' data-f="all"')] + [(TRACK_TITLE[tr], None, f' data-f="{tr}"') for tr in DISPLAY_TRACKS],
+                       id="flt", cls="flt glass", label="Show one track", current=0)
+        kf = "".join(f'<div class="t-{tr}"><b>{fmt(sum(d.task[t]["n"] for t in d.tracks[tr]))}</b>'
+                     f'<span><i></i>{TRACK_TITLE[tr]}, {word(len(d.tracks[tr]))} tasks</span></div>' for tr in DISPLAY_TRACKS)
+        lede = (f"{len(d.tasks)} tasks in {word(len(d.tracks))} tracks, {fmt(d.total)} items in the dev split. Pick one for its ask, "
+                f"its scoring rule, its no-model floor and sample items.")
+        cards = "\n".join(self.track_card(tr, "g-", full=True) for tr in DISPLAY_TRACKS)
+        body = f"""<section class="card s8 hero sky ub" aria-labelledby="h-tasks">
+{self.crumbs([("KuralBench", "/"), ("Tasks", None)])}
+<div class="mid-v">{two("Tasks.", esc(lede), "h-tasks", 1)}</div>
+<div class="foot">{flt}</div>
+</section>
+<section class="card s4 hero dk ub" aria-labelledby="h-per">
+<span class="ic">{icon("list-checks", draw=True)}</span>
+<h2 class="sh" id="h-per">Items per track</h2>
+<div class="kf">{kf}</div>
+</section>
+{cards}"""
         desc = (f"All {len(d.tasks)} KuralBench tasks by track, with the ask, the scoring rule and the no-model floor of each.")
         ld = [{"@context": "https://schema.org", "@graph": [
             self.breadcrumb([("KuralBench", "/"), ("Tasks", "/tasks/")]),
@@ -1039,28 +1397,26 @@ class Site:
                 "key": key}
 
     def sample_html(self, t, p, i, total):
-        choices = ""
+        """One sample item; site.js builds the same structure for the viewer."""
         if p["choices"]:
-            lis = "".join(f'<li><span class="ch-l">{"ABCD"[j]}</span><div class="ch-t">{rich(c)}</div></li>'
-                          for j, c in enumerate(p["choices"]))
-            choices = f'<div class="s-block"><h4>Choices</h4><ol class="choices">{lis}</ol></div>'
+            lis = []
+            for j, c in enumerate(p["choices"]):
+                key = ' class="key"' if j == p["key"] else ""
+                lis.append(f'<li{key}><span class="ltr">{"ABCD"[j]}</span><div class="ct2">{rich(c)}</div></li>')
+            mid = f'<div class="blk"><span class="bl">Choices</span><ol class="choices">{"".join(lis)}</ol></div>'
+            gold = f'<span class="bl"><i></i>Answer {esc(p["answer"])}, marked above</span>'
         else:
-            choices = (f'<div class="s-block"><h4>Expected format</h4><p>{esc(EXPECTED[self.d.task[t]["scoring"]])}</p></div>')
-        if p["choices"]:
-            ans = (f'<p class="s-label">Answer {esc(p["answer"])}</p>'
-                   f'<div class="s-text">{rich(p["choices"][p["key"]])}</div>')
-        elif p["answer"]:
-            ans = f'<p class="s-label">Gold answer</p><div class="s-text">{rich(p["answer"])}</div>'
-        else:
-            ans = f'<p class="s-ans">{esc(self.open_note(t))}</p>'
+            mid = f'<div class="blk"><span class="bl">Expected format</span><p class="ssys">{esc(EXPECTED[self.d.task[t]["scoring"]])}</p></div>'
+            if p["answer"]:
+                gold = f'<span class="bl"><i></i>Gold answer</span><div class="stx">{rich(p["answer"])}</div>'
+            else:
+                gold = f'<span class="bl"><i></i>No gold answer</span><p>{esc(self.open_note(t))}</p>'
         return f"""<article class="sample" aria-label="Sample item {i + 1} of {total}">
-<div class="s-head"><p class="s-id"><code>{esc(p["id"])}</code><span class="v-count">Item {i + 1} of {total}</span></p></div>
-<div class="s-body">
-<div class="s-block s-sys"><h4>System</h4><p>{ta(p["system"])}</p></div>
-<div class="s-block"><h4>Prompt</h4><div class="s-text s-prompt">{rich(p["prompt"])}</div></div>
-{choices}
-<details class="s-det"><summary class="btn btn-quiet btn-sm">Show answer</summary><div class="s-ans-box">{ans}</div></details>
-</div>
+<p class="sid">{esc(p["id"])}</p>
+<div class="blk"><span class="bl">System</span><p class="ssys">{ta(p["system"])}</p></div>
+<div class="blk"><span class="bl">Prompt</span><div class="stx">{rich(p["prompt"])}</div></div>
+{mid}
+<details class="ansd"><summary class="cap q sm press"><span class="a1">Show answer</span><span class="a2">Hide answer</span></summary><div class="gold">{gold}</div></details>
 </article>"""
 
     def open_note(self, t):
@@ -1074,63 +1430,85 @@ class Site:
         smp = self.samples(t)
         payload = [self.sample_payload(t, r) for r in smp]
         static = "".join(self.sample_html(t, p, i, len(payload)) for i, p in enumerate(payload[:3]))
-        data = {"task": t, "open_note": self.open_note(t) if x["chance"] is None and x["scoring"] == "venba" else "",
-                "items": payload}
+        data = {"task": t, "format": EXPECTED[x["scoring"]], "open_note": self.open_note(t), "items": payload}
         best = x["best"]
-        floor = "none" if not best else f'{score3(best[1])} <span class="muted">({esc(best[0])})</span>'
         if x["flagged"]:
-            floor += ' <span class="flag-mk" aria-hidden="true"></span><span class="flag-t">above chance by more than ' + str(d.margin) + "</span>"
+            floor_kf = (f'<div><b>{score3(best[1])}</b><span class="f">no-model floor, the {esc(best[0])} rule: '
+                        f"more than {d.margin} above chance</span></div>")
+        elif best:
+            floor_kf = f'<div><b>{score3(best[1])}</b><span>best no-model score, the {esc(best[0])} rule</span></div>'
+        else:
+            floor_kf = ""
+        chance_kf = (f'<div><b>{chance_txt(x["chance"])}</b><span>chance</span></div>' if x["chance"] is not None
+                     else '<div><b>Open</b><span>an open answer, no chance level</span></div>')
+        kf = (f'<div><b>{fmt(x["n"])}</b><span>items in the dev split</span></div>{chance_kf}{floor_kf}'
+              f'<div><b>{"Yes" if x["headline"] else "No"}</b><span>in the headline</span></div>')
         if x["headline"]:
             reported = f"In the {TRACK_TITLE[track]} track score and in the headline."
         elif track == "recall":
             reported = "Beside the headline, in the Recall track score."
         else:
             reported = f"Beside the headline, with its no-model floor; in the full {TRACK_TITLE[track]} track score."
+        floor = "none" if not best else f"{score3(best[1])}, the {esc(best[0])} rule"
+        if x["flagged"]:
+            floor += f", more than {d.margin} above chance"
+        scoring = (esc(x["scoring_label"]) if x["scoring_label"] == x["scoring"]
+                   else f'{esc(x["scoring_label"])} · <code>{esc(x["scoring"])}</code>')
+        facts = [("Task id", f"<code>{t}</code>"), ("Track", f'<a href="/tasks/#g-{track}">{TRACK_TITLE[track]}</a>'),
+                 ("Items", f'{fmt(x["n"])} in the dev split'), ("Scoring", scoring), ("Chance", chance_txt(x["chance"])),
+                 ("No-model floor", floor), ("Headline", "yes" if x["headline"] else "no"), ("Reported", reported),
+                 ("File", f'<a href="{esc(d.blob(f"data/dev/{t}.jsonl"))}">{t}.jsonl</a>')]
+        kv = "".join(f"<div><span>{k}</span><b>{v}</b></div>" for k, v in facts)
         spec_row = d.spec_rows.get(t, {})
-        scoring_spec = md_inline(spec_row["Scoring"]) if spec_row.get("Scoring") else esc(x["scoring_label"])
-        facts = [("Track", f'<a href="/tasks/#g-{track}">{TRACK_TITLE[track]}</a>'), ("Items", f'{fmt(x["n"])} in the dev split'),
-                 ("Scoring", esc(x["scoring_label"]) if x["scoring_label"] == x["scoring"] else f'{esc(x["scoring_label"])} · <code>{esc(x["scoring"])}</code>'),
-                 ("Chance", chance_txt(x["chance"])), ("No-model floor", floor),
-                 ("Headline", "yes" if x["headline"] else "no"), ("Reported", reported)]
-        dl = "".join(f"<div><dt>{k}</dt><dd>{v}</dd></div>" for k, v in facts)
         built = ""
         if spec_row or d.spec_paras[t]:
-            rows = "".join(f"<div><dt>{esc(k)}</dt><dd>{md_inline(v)}</dd></div>" for k, v in spec_row.items())
+            rows = "".join(f"<div><span>{esc(k)}</span><b>{md_inline(v)}</b></div>" for k, v in spec_row.items())
             paras = "".join(f"<p>{md_inline(p)}</p>" for p in d.spec_paras[t])
-            built = (f'<section class="task-sec" aria-labelledby="h-built"><h2 id="h-built">How it is built</h2>'
-                     f'<dl class="spec-row">{rows}</dl>{paras}'
-                     f'<p class="small muted">From <a href="/spec.md">the specification</a>, section 2. Full text on '
-                     f'<a href="{esc(d.blob("docs/SPEC.md"))}">GitHub</a>.</p></section>')
+            built = f"""<section class="card s7 rv" id="built" aria-labelledby="h-built">
+{two("How it is built.", "From the specification, section 2.", "h-built", cls="sm")}
+<div class="kv wide">{rows}</div>
+<div class="prose">{paras}</div>
+<p class="note end">The full text is in <a href="/spec.md">the specification</a> and on <a href="{esc(d.blob("docs/SPEC.md"))}">GitHub</a>.</p>
+</section>"""
+        facts_card = f"""<section class="card {"s5" if built else ""} rv" id="facts" aria-labelledby="h-facts">
+{two("Facts.", "The numbers behind this task.", "h-facts", cls="sm")}
+<div class="kv wide">{kv}</div>
+</section>"""
         order = d.tasks
         i = order.index(t)
         prev_t = order[i - 1] if i else None
         next_t = order[i + 1] if i + 1 < len(order) else None
         pn = ""
         if prev_t:
-            pn += f'<a class="pn pn-prev" href="/tasks/{prev_t}/">{ICON_ARROW_L}<span class="small">Previous task</span><code>{prev_t}</code></a>'
+            pn += f'<a href="/tasks/{prev_t}/">{icon("arrow-left")}<span><small>Previous task</small><b>{esc(d.task[prev_t]["name"])}</b></span></a>'
         if next_t:
-            pn += f'<a class="pn pn-next" href="/tasks/{next_t}/">{ICON_ARROW_R}<span class="small">Next task</span><code>{next_t}</code></a>'
-        body = f"""<div class="page-head"><div class="wrap">
-<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/tasks/">Tasks</a></li><li><a href="/tasks/#g-{track}">{TRACK_TITLE[track]}</a></li><li aria-current="page"><code>{t}</code></li></ol></nav>
-<p class="kicker">{TRACK_TITLE[track]} track</p>
-<h1 class="task-h"><code class="task-code">{t}</code><span>{esc(x["name"])}</span></h1>
-<p class="lede">{esc(x["ask_full"])}</p>
-</div></div>
-<div class="wrap task-body grid">
-<aside class="c4 task-facts"><h2 class="mini">Facts</h2><dl class="facts">{dl}</dl></aside>
-<div class="c8">
-<section class="task-sec" aria-labelledby="h-samples">
-<h2 id="h-samples">Sample items</h2>
-<p class="small muted">{len(payload)} items from the dev split, chosen at even steps through the sorted item ids.</p>
-<div class="viewer" data-viewer data-format="{esc(EXPECTED[x["scoring"]])}">
-<div class="static-items">{static}</div>
+            pn += f'<a class="nx" href="/tasks/{next_t}/">{icon("arrow-right")}<span><small>Next task</small><b>{esc(d.task[next_t]["name"])}</b></span></a>'
+        body = f"""<section class="card s8 hero sky ub t-{track}" aria-labelledby="h-task">
+{self.crumbs([("KuralBench", "/"), ("Tasks", "/tasks/"), (TRACK_TITLE[track], f"/tasks/#g-{track}")])}
+<div class="mid-v">{two(esc(x["name"]) + ".", esc(x["ask_full"]), "h-task", 1)}</div>
+<div class="foot"><a class="cap ink press" href="#samples">Sample items{icon("arrow-down")}</a><a class="cap glass hov press" href="#{"built" if built else "facts"}">How it is built</a></div>
+</section>
+<section class="card s4 hero dk ub t-{track}" aria-labelledby="h-kf">
+<div class="thd"><h2 class="sh" id="h-kf"><code>{t}</code></h2><span class="ic t-{track}">{icon(TRACK_ICON[track], draw=True)}</span></div>
+<p class="note">{TRACK_TITLE[track]} track</p>
+<div class="kf">{kf}</div>
+</section>
+<section class="card rv" id="samples" aria-labelledby="h-samples">
+<div class="split mid4">
+<div>
+{two("Sample items.", f"{word(len(payload)).capitalize()} from the dev split, at even steps through the sorted item ids.", "h-samples", cls="sm")}
+<p class="note">Expected answer: {esc(lc_first(EXPECTED[x["scoring"]]))}.</p>
+</div>
+<div class="win viewer" id="viewer">
+<div class="wbar"><span class="wt" id="vid">{esc(payload[0]["id"])}</span><span class="sp"></span><span id="vcount" aria-live="polite"></span><span class="vn" id="vnav" hidden><button class="circ s36 press" id="vprev" type="button" aria-label="Previous item">{icon("arrow-left")}</button><button class="circ s36 press" id="vnext" type="button" aria-label="Next item">{icon("arrow-right")}</button></span></div>
+<div id="vbody">{static}</div>
+</div>
 </div>
 <script type="application/json" id="samples-data">{dumps_json(data)}</script>
 </section>
 {built}
-<nav class="pn-row" aria-label="Other tasks">{pn}</nav>
-</div>
-</div>"""
+{facts_card}
+<nav class="card rv" aria-label="Other tasks"><div class="pn">{pn}</div></nav>"""
         desc = f"{t}: {x['ask_full']} {fmt(x['n'])} items, {x['scoring_label']}, {chance_lbl(x['chance'])}."
         if best:
             desc += f" Best no-model score {score3(best[1])}."
@@ -1142,22 +1520,42 @@ class Site:
 
     def build_leaderboard(self):
         d = self.d
-        lede = ("The headline is the mean of Text, Meaning and Metre, each over its headline tasks only. "
-                "Reference rows show what rules that know no Thirukkural score.")
-        body = f"""<div class="page-head"><div class="wrap">
-<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/">KuralBench</a></li><li aria-current="page">Leaderboard</li></ol></nav>
-{self.head("Results", "Leaderboard", esc(lede), "h-lb", 1)}
-</div></div>
-<div class="wrap lb-body">
-{self.lb_state()}
-{self.lb_table()}
-<div class="lb-notes grid">
-<div class="c6"><h2 class="mini">How scores are read</h2>
-<p>The Text, Meaning and Metre columns are each track taken over its headline tasks only, the numbers the headline is made of. A task a rule does not answer scores 0 in its track. Intervals are 95% bootstrap intervals from the score report. Tasks that word overlap solves (<code>gloss</code>, <code>paraphrase</code>, <code>adhikaram</code>) and Recall are reported beside the headline: see <a href="/#baselines">the floors</a>.</p></div>
-<div class="c6"><h2 class="mini">Submit a result</h2>
-<p>Open an issue with the <a href="{esc(d.results_form)}">results form</a>: model, version, split, a link to the predictions file, the command used and the report JSON. Accepted results are listed in <a href="{esc(d.blob("LEADERBOARD.md"))}">LEADERBOARD.md</a> and on this page.</p></div>
-</div>
-</div>"""
+        best = d.best_headline
+        kf = [f'<div><b>{len(d.models)}</b><span>models scored</span></div>']
+        kf.append(f'<div><b>{score3(d.base[best]["headline"])}</b><span>best no-model headline, the {esc(best)} rule</span></div>')
+        side = self.podium() if d.models else f"""<section class="card s4 hero dk ub" aria-labelledby="h-lbk">
+<span class="ic">{icon("trophy", draw=True)}</span>
+<h2 class="sh" id="h-lbk">Dev split, v{esc(d.version)}</h2>
+<div class="kf">{"".join(kf)}</div>
+</section>"""
+        charts = f"""<section class="card rv" id="findings" aria-labelledby="h-fnd">
+{two("What the scores say.", self.story_sentence(), "h-fnd", cls="sm")}
+{self.findings()}
+</section>
+<section class="card rv" id="tasks-map" aria-labelledby="h-map">
+{two("Every task.", f"Each model on all {len(d.tasks)} tasks. Tap a model to follow it; a task opens its page.", "h-map", cls="sm")}
+{self.task_map()}
+</section>""" if d.models else ""
+        body = f"""<section class="card s8 hero sky ub" aria-labelledby="h-lb">
+{self.crumbs([("KuralBench", "/"), ("Leaderboard", None)])}
+<div class="mid-v">{two("Leaderboard.", self.lead_sentence(), "h-lb", 1)}</div>
+<div class="foot"><a class="cap ink press" href="{esc(d.results_form)}">Submit a result{icon("arrow-up-right")}</a><a class="cap glass hov press" href="#read">How scores are read</a></div>
+</section>
+{side}
+{charts}
+<section class="card rv" id="board" aria-labelledby="h-board">
+{two("Every model.", "Rank by the headline or by one track; open a row for its parts and how it was run.", "h-board", cls="sm")}
+{self.lb_window()}
+</section>
+<section class="card s6 rv" id="read" aria-labelledby="h-read">
+{two("How scores are read.", "The headline and the three numbers it is made of.", "h-read", cls="sm")}
+<div class="prose"><p>The Text, Meaning and Metre scores are each a track taken over its headline tasks only, the numbers the headline is made of. A task a rule does not answer scores 0 in its track. Intervals are 95% bootstrap intervals from the score report.</p><p>Tasks that word overlap solves (<code>gloss</code>, <code>paraphrase</code>, <code>adhikaram</code>) and Recall are reported beside the headline: see <a href="/#baselines">the floors</a>.</p></div>
+</section>
+<section class="card s6 rv" id="submit" aria-labelledby="h-submit">
+{two("Submit a result.", "Open an issue with the results form.", "h-submit", cls="sm")}
+<div class="prose"><p>Give the model, version, split, a link to the predictions file, the command used and the report JSON. Accepted results are listed in <a href="{esc(d.blob("LEADERBOARD.md"))}">LEADERBOARD.md</a> and on this page.</p></div>
+<div class="foot end"><a class="cap ink press" href="{esc(d.results_form)}">Open the results form{icon("arrow-up-right")}</a></div>
+</section>{self.mk_sprite() if d.models else ""}"""
         desc = ("KuralBench leaderboard: headline and track scores, with the no-model reference rows. "
                 + ("No model has been scored yet." if not d.models else f"{len(d.models)} models scored."))
         ld = [{"@context": "https://schema.org", "@graph": [
@@ -1167,14 +1565,12 @@ class Site:
         self.page("/leaderboard/", "Leaderboard | KuralBench", desc, body, ld=ld, current="/leaderboard/")
 
     def build_404(self):
-        body = f"""<div class="page-head"><div class="wrap">
-<p class="kicker">404</p>
-<h1>This page is not here.</h1>
-<p class="lede">The address may have changed. Start from the home page or the task explorer.</p>
-<p class="actions"><a class="btn btn-solid" href="/">Home</a><a class="btn btn-quiet" href="/tasks/">Tasks{ICON_ARROW_R}</a></p>
-</div></div>"""
+        body = f"""<section class="card hero sky ub" aria-labelledby="h-404">
+<div class="mid-v">{two("This page is not here.", "The address may have changed. Start from the home page or the task list.", "h-404", 1)}</div>
+<div class="foot"><a class="cap ink press" href="/">Home</a><a class="cap glass hov press" href="/tasks/">Tasks{icon("arrow-right")}</a></div>
+</section>"""
         self.page("/404.html", "Page not found | KuralBench", "This page does not exist. Go to the KuralBench home page or the task explorer.",
-                  body, robots="noindex", sitemap=False, current="")
+                  body, robots="noindex", sitemap=False, current="", cta=False)
 
     # ---- markdown, llms, misc files
     def md_home(self):
@@ -1295,8 +1691,8 @@ class Site:
         d = self.d
         return json.dumps({
             "name": "KuralBench", "short_name": "KuralBench", "description": "A rule-scored benchmark for the Thirukkural.",
-            "start_url": "/", "scope": "/", "display": "browser", "background_color": LIGHT["page"],
-            "theme_color": LIGHT["page"],
+            "start_url": "/", "scope": "/", "display": "browser", "background_color": THEME_COLOR["light"],
+            "theme_color": THEME_COLOR["light"],
             "icons": [{"src": "/icon-192.png", "sizes": "192x192", "type": "image/png"},
                       {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png"}]}, indent=2) + "\n"
 
@@ -1346,43 +1742,43 @@ class Site:
         return light.replace("<defs></defs>", f"<defs>{style}</defs>", 1) if "<defs></defs>" in light else light.replace("</defs>", f"{style}</defs>", 1)
 
     # ---- assets
-    def build_assets(self):
-        m = json.loads((SITE / "fonts" / "metrics.json").read_text(encoding="utf8")) if (SITE / "fonts" / "metrics.json").exists() else {}
-        face = lambda fam, w, f, extra="": (f'@font-face{{font-family:"{fam}";font-style:normal;font-weight:{w};font-display:swap;'
-                                           f'src:url(/fonts/{f}) format("woff2"){extra}}}\n')
-        css = face("IBM Plex Sans", 400, "plex-sans-400.woff2") + face("IBM Plex Sans", 500, "plex-sans-500.woff2") \
-            + face("IBM Plex Sans", 600, "plex-sans-600.woff2") + face("IBM Plex Mono", 400, "plex-mono-400.woff2")
-        for w, f in ((400, "noto-sans-tamil-400.woff2"), (600, "noto-sans-tamil-600.woff2")):
-            css += (f'@font-face{{font-family:"Noto Sans Tamil";font-style:normal;font-weight:{w};font-display:swap;'
-                    f'src:url(/fonts/{f}) format("woff2");unicode-range:U+0B80-0BFF,U+200C-200D}}\n')
-        for k, fam, local in (("sans", "Plex Sans Fallback", 'local("Arial"),local("Liberation Sans"),local("Helvetica")'),
-                              ("mono", "Plex Mono Fallback", 'local("Courier New"),local("Liberation Mono")')):
-            if k in m:
-                v = m[k]
-                css += (f'@font-face{{font-family:"{fam}";src:{local};size-adjust:{v["size_adjust"] * 100:.2f}%;'
-                        f'ascent-override:{v["ascent"] * 100:.2f}%;descent-override:{v["descent"] * 100:.2f}%;'
-                        f'line-gap-override:{v["line_gap"] * 100:.2f}%}}\n')
-        css += (":root{\n" + css_vars(LIGHT, 2) + "\n}\n@media (prefers-color-scheme:dark){\n:root:not([data-theme=\"light\"]){\n"
-                + css_vars(DARK, 4) + "\n}\n}\n:root[data-theme=\"dark\"]{\n" + css_vars(DARK, 2) + "\n}\n")
-        css += (HERE / "site.css").read_text(encoding="utf8")
+    def build_js(self):
         js = (HERE / "site.js").read_text(encoding="utf8")
-        ch = hashlib.sha256(css.encode("utf8")).hexdigest()[:10]
-        jh = hashlib.sha256(js.encode("utf8")).hexdigest()[:10]
-        self.assets = {"css": f"site.{ch}.css", "js": f"site.{jh}.js"}
-        self.add(f"assets/{self.assets['css']}", css)
+        self.assets["js"] = f"site.{hashlib.sha256(js.encode('utf8')).hexdigest()[:10]}.js"
         self.add(f"assets/{self.assets['js']}", js)
-        for n in ("light", "dark"):
-            self.add(f"assets/mark-{n}.svg", (ROOT / ".github" / "assets" / f"mark-{n}.svg").read_text(encoding="utf8"))
+
+    def build_css(self):
+        """The stylesheet: fonts, site.css, the dark tokens again for a dark device with scripts off, then the classes the
+        pages asked for. Hashed last, so the pages get its name only now."""
+        css = FONT_CSS + (HERE / "site.css").read_text(encoding="utf8")
+        dark = re.search(r":root\[data-theme=dark\]\{([^}]*)\}", css).group(1)
+        css += f"@media (prefers-color-scheme:dark){{:root:not([data-theme]){{{dark}}}}}\n"
+        lt = ";".join(f"--ch-m-{k}:{lv}" for k, (lv, _) in HUES.items())
+        dk = ";".join(f"--ch-m-{k}:{dv}" for k, (_, dv) in HUES.items())
+        css += f":root{{{lt}}}\n:root[data-theme=dark]{{{dk}}}\n@media (prefers-color-scheme:dark){{:root:not([data-theme]){{{dk}}}}}\n"
+        css += "".join(f".m-{k}{{--c:var(--ch-m-{k})}}" for k in HUES) + ".m-x{--c:var(--faint)}\n"
+        css += "".join(f".mk-{k}{{fill:{c}}}" for k, (_, c) in MARKS.items()) + "\n"
+        css += "".join(f".{k}{{{v}}}\n" for k, v in sorted(self.vars.items()))
+        name = f"site.{hashlib.sha256(css.encode('utf8')).hexdigest()[:10]}.css"
+        self.assets["css"] = name
+        self.add(f"assets/{name}", css)
+        for p, b in list(self.files.items()):
+            if p.endswith(".html"):
+                s = b.decode("utf8")
+                # the CSP allows no inline styles: every style lives in the stylesheet
+                assert " style=" not in s and "<style" not in s, p
+                self.files[p] = s.replace(CSS_SLOT, name).encode("utf8")
 
     def build(self):
         d = self.d
-        self.build_assets()
+        self.build_js()
         self.build_home()
         self.build_tasks_index()
         for t in d.tasks:
             self.build_task(t)
         self.build_leaderboard()
         self.build_404()
+        self.build_css()
         self.add("index.md", self.md_home())
         self.add("llms.txt", self.llms())
         self.add("llms-full.txt", self.llms(full=True))
@@ -1399,7 +1795,8 @@ class Site:
 
 
 def external_files():
-    """Committed outputs of tools/site/fonts.py and tools/site/icons.py, read from site/."""
+    """Committed files read from site/: the vendored fonts (checked by tools/site/fonts.py) and the PNG icons and
+    favicon.ico (tools/site/icons.py)."""
     out = {}
     for dname in EXTERNAL_DIRS:
         for p in sorted((SITE / dname).glob("*")):
@@ -1408,9 +1805,9 @@ def external_files():
         if not (SITE / n).exists():
             raise SystemExit(f"site/{n} is missing; run tools/site/icons.py")
         out[n] = (SITE / n).read_bytes()
-    for need in ("fonts/plex-sans-400.woff2", "fonts/noto-sans-tamil-400.woff2", "fonts/metrics.json"):
+    for need in FONTS_NEEDED:
         if need not in out:
-            raise SystemExit(f"site/{need} is missing; run tools/site/fonts.py in a venv with fonttools and brotli")
+            raise SystemExit(f"site/{need} is missing; see tools/site/fonts.py")
     return out
 
 
