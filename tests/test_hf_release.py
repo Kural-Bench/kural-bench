@@ -62,7 +62,8 @@ def test_card(files):
     assert HF_REPO_ID in body
     assert "pip install" in body and "kuralbench score" in body
     low = body.lower()
-    assert not any(w in low for w in ("cl" + "aude", "anthr" + "opic", "generated " + "by"))
+    # model names appear in the results table; the card must carry no tool attribution
+    assert not any(w in low for w in ("generated " + "by", "co-" + "authored", "written " + "with"))
 
 
 def test_croissant_structure(files):
